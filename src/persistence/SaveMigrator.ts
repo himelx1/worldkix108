@@ -715,6 +715,18 @@ export class SaveMigrator {
         mappedIdsNeedingCheck
       );
     }
+    if (version < SCHEMA_VERSION || mappedIdsNeedingCheck.size > 0) {
+      (migrated as unknown as Record<string, unknown>)._needsFootprintScrub = true;
+    }
+
+    // Migrate legacy treePlantations (e.g. 288-slot or 800-slot) to canonical 36-slot 3x5 layouts
+    if (migrated.treePlantations) {
+      for (const b of migrated.buildings) {
+        const def = BUILDINGS[b.defId];
+        if (!def?.isAutomatedTreePlantation) continue;
+        TreePlantationSystem.ensurePlantationState(b, migrated);
+      }
+    }
 
     TradeHouseSystem.ensureState(migrated);
     IcfSystem.ensureState(migrated);
@@ -784,7 +796,11 @@ export class SaveMigrator {
   ): string[] {
     const rawIds = (state as unknown as Record<string, unknown>)._mappedIdsNeedingCheck;
     const mappedSet = new Set<number>(Array.isArray(rawIds) ? (rawIds as number[]) : []);
+    const needsFootprintScrub = Boolean(
+      (state as unknown as Record<string, unknown>)._needsFootprintScrub
+    );
     delete (state as unknown as Record<string, unknown>)._mappedIdsNeedingCheck;
+    delete (state as unknown as Record<string, unknown>)._needsFootprintScrub;
 
     const notices: string[] = [];
     const claimedTiles = new Set<string>();
@@ -880,6 +896,29 @@ export class SaveMigrator {
     }
 
     if (needsRelocation.length === 0) {
+      if (needsFootprintScrub) {
+        // Scrub any excess tiles from shrunk footprints (e.g. v6 20x50 -> v7 3x5 or 14x14 -> 3x5)
+        for (const chunk of chunks.getAllLoadedChunks()) {
+          let modified = false;
+          for (let ly = 0; ly < 16; ly++) {
+            for (let lx = 0; lx < 16; lx++) {
+              const idx = ly * 16 + lx;
+              const ref = chunk.buildingRef[idx];
+              if (ref <= 0) continue;
+              const gx = chunk.cx * 16 + lx;
+              const gy = chunk.cy * 16 + ly;
+              if (!claimedTiles.has(`${gx}:${gy}`)) {
+                chunk.buildingRef[idx] = -1;
+                modified = true;
+              }
+            }
+          }
+          if (modified) chunks.markChunkModified(chunk.cx, chunk.cy);
+        }
+        for (const b of state.buildings) {
+          stampBuilding(b);
+        }
+      }
       return notices;
     }
 

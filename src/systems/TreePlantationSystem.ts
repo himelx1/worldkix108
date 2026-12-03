@@ -51,24 +51,24 @@ export interface PlantationRectUV {
 }
 
 /**
- * Canonical 20×50 interior layout (u ∈ [0..19], v ∈ [0..49]; swapped when rotation === 1):
- * - Main Office & Operations Hall (10×20): u ∈ [0..9], v ∈ [0..19]
- * - Main Entrance & Vehicle Gate: north wall u ∈ [11..14], v = 0
- * - Single Temporary Timber Storage Yard: u ∈ [12..18], v ∈ [2..10]
- * - Nursery Prep & Harvester/Loader Staging Depot: u ∈ [12..18], v ∈ [12..17]
- * - Central North-South Haul Avenue: u = 9.8, v ∈ [1..48]
- * - 18 Organised Plantation Rows (9 double-row beds × 2 column wings) = 288 plots
+ * Canonical 3×5 interior layout (u ∈ [0..3), v ∈ [0..5); swapped when rotation === 1):
+ * - Main Office & Operations Hall (2×2 block at corner): u ∈ [0..1.45], v ∈ [0..1.9]
+ * - Main Entrance & Vehicle Gate: north wall u ∈ [1.5..1.85], v = 0
+ * - Single Temporary Timber Storage Yard: u ∈ [1.9..2.88], v ∈ [0.2..1.3]
+ * - Nursery Prep & Harvester/Loader Staging Depot: u ∈ [1.9..2.85], v ∈ [1.4..2.08]
+ * - Central North-South Haul Avenue: u = 1.5, v ∈ [0.2..4.85]
+ * - 18 Organised Plantation Sub-Rows (9 row blocks × 2 wing columns × 2 beds) = 36 plots
  */
 export const PLANTATION_COLS: ReadonlyArray<number> = [
-  1, 2, 3, 4, 5, 6, 7, 8, 11, 12, 13, 14, 15, 16, 17, 18,
+  0.34, 0.88, 2.12, 2.66,
 ];
 
 export const PLANTATION_ROWS: ReadonlyArray<number> = [
-  21, 22, 24, 25, 27, 28, 30, 31, 34, 35, 37, 38, 40, 41, 43, 44, 46, 47,
+  2.26, 2.55, 2.84, 3.13, 3.42, 3.71, 4.00, 4.29, 4.58,
 ];
 
 export const PLANTATION_AISLE_ROWS: ReadonlyArray<number> = [
-  20, 23, 26, 29, 32, 33, 36, 39, 42, 45, 48,
+  2.12, 2.40, 2.70, 2.98, 3.28, 3.56, 3.86, 4.14, 4.44, 4.74,
 ];
 
 export const PLANTATION_ROW_BLOCK_COUNT = 9;
@@ -76,17 +76,17 @@ export const PLANTATION_WING_COL_COUNT = 2;
 export const PLANTATION_SECTOR_COUNT = PLANTATION_ROW_BLOCK_COUNT * PLANTATION_WING_COL_COUNT; // 18
 
 export const PLANTATION_ZONES = {
-  mainOffice: { uMin: 0, uMax: 9, vMin: 0, vMax: 19 } satisfies PlantationRectUV,
-  gate: { uMin: 11, uMax: 14, vMin: 0, vMax: 0 } satisfies PlantationRectUV,
-  timberYard: { uMin: 12, uMax: 18, vMin: 2, vMax: 10 } satisfies PlantationRectUV,
-  timberYardDockUV: { ux: 11.35, vy: 6.0 },
-  nurseryArea: { uMin: 12, uMax: 18, vMin: 12, vMax: 14 } satisfies PlantationRectUV,
-  harvesterStaging: { uMin: 12, uMax: 18, vMin: 15, vMax: 17 } satisfies PlantationRectUV,
-  collectionPadUV: { ux: 12.6, vy: 16.4 },
-  excavatorPadUV: { ux: 11.6, vy: 16.0 },
-  loadingBayBaseUV: { ux: 10.6, vy: 15.1 },
-  plantationArea: { uMin: 1, uMax: 18, vMin: 20, vMax: 48 } satisfies PlantationRectUV,
-  avenueU: 9.8,
+  mainOffice: { uMin: 0, uMax: 1.45, vMin: 0, vMax: 1.9 } satisfies PlantationRectUV,
+  gate: { uMin: 1.5, uMax: 1.85, vMin: 0, vMax: 0.1 } satisfies PlantationRectUV,
+  timberYard: { uMin: 1.9, uMax: 2.88, vMin: 0.2, vMax: 1.3 } satisfies PlantationRectUV,
+  timberYardDockUV: { ux: 1.72, vy: 0.78 },
+  nurseryArea: { uMin: 1.9, uMax: 2.85, vMin: 1.38, vMax: 1.72 } satisfies PlantationRectUV,
+  harvesterStaging: { uMin: 1.9, uMax: 2.85, vMin: 1.75, vMax: 2.08 } satisfies PlantationRectUV,
+  collectionPadUV: { ux: 1.98, vy: 1.94 },
+  excavatorPadUV: { ux: 1.74, vy: 1.90 },
+  loadingBayBaseUV: { ux: 1.60, vy: 1.62 },
+  plantationArea: { uMin: 0.15, uMax: 2.85, vMin: 2.15, vMax: 4.82 } satisfies PlantationRectUV,
+  avenueU: 1.5,
 } as const;
 
 interface DepartmentWeightSpec {
@@ -107,11 +107,50 @@ export const PLANTATION_DEPARTMENT_SPECS: ReadonlyArray<DepartmentWeightSpec> = 
 ];
 
 const TOTAL_DEPT_WEIGHT = PLANTATION_DEPARTMENT_SPECS.reduce((s, d) => s + d.weight, 0); // 32
-const MAX_VISIBLE_INTERNAL_WORKERS = 22;
+const MAX_VISIBLE_INTERNAL_WORKERS = 12;
 
 export class TreePlantationSystem {
   public static getLevelConfig(level: number): PlantationLevelConfig {
     return getPlantationLevelSpec(level);
+  }
+
+  public static getModularBonus(state: WorldEngineState): {
+    yieldMult: number;
+    yardBufferBonus: number;
+    activeExtensions: number;
+  } {
+    let yieldMult = 1.0;
+    let yardBufferBonus = 0;
+    let activeExtensions = 0;
+
+    for (const other of state.buildings) {
+      if (other.status === 'constructing' || !other.enabled) continue;
+      const oDef = BUILDINGS[other.defId];
+      if (!oDef || oDef.modularGroup !== 'forestry_estate' || oDef.modularRole !== 'extension') continue;
+      activeExtensions++;
+      if (other.defId === 'forestry_silviculture_lot_s') {
+        yieldMult += 0.15;
+        yardBufferBonus += 1500;
+      } else if (other.defId === 'forestry_silviculture_lot_m') {
+        yieldMult += 0.25;
+        yardBufferBonus += 3500;
+      } else if (other.defId === 'forestry_silviculture_lot_l') {
+        yieldMult += 0.4;
+        yardBufferBonus += 7000;
+      } else if (other.defId === 'forestry_yard_annex') {
+        yardBufferBonus += 5000;
+        yieldMult += 0.1;
+      } else {
+        yieldMult += 0.15;
+        yardBufferBonus += 1500;
+      }
+    }
+
+    return {
+      yieldMult: Math.min(2.2, yieldMult),
+      yardBufferBonus,
+      activeExtensions,
+    };
   }
 
   public static getTheoreticalHourlyWood(level: number): number {
@@ -121,8 +160,8 @@ export class TreePlantationSystem {
   public static getGeometry(rotation: 0 | 1 = 0): PlantationGeometry {
     const rot: 0 | 1 = rotation === 1 ? 1 : 0;
     return rot === 0
-      ? { totalWidth: 20, totalHeight: 50, mainWidth: 10, mainHeight: 20, rotation: 0 }
-      : { totalWidth: 50, totalHeight: 20, mainWidth: 20, mainHeight: 10, rotation: 1 };
+      ? { totalWidth: 3, totalHeight: 5, mainWidth: 2, mainHeight: 2, rotation: 0 }
+      : { totalWidth: 5, totalHeight: 3, mainWidth: 2, mainHeight: 2, rotation: 1 };
   }
 
   public static uvToDxDy(u: number, v: number, rotation: 0 | 1 = 0): { dx: number; dy: number } {
@@ -161,10 +200,10 @@ export class TreePlantationSystem {
     }> = [];
     for (let r = 0; r < PLANTATION_ROWS.length; r++) {
       const v = PLANTATION_ROWS[r];
-      const aisleV = r % 2 === 0 ? v - 1 : v + 1;
-      const rowBlock = Math.floor(r / 2);
+      const aisleV = r % 2 === 0 ? Math.max(2.12, v - 0.14) : Math.min(4.74, v + 0.14);
+      const rowBlock = r;
       for (let c = 0; c < PLANTATION_COLS.length; c++) {
-        const wingCol: 0 | 1 = c < 8 ? 0 : 1;
+        const wingCol: 0 | 1 = c < 2 ? 0 : 1;
         const sectorId = rowBlock * 2 + wingCol;
         list.push({
           u: PLANTATION_COLS[c],
@@ -197,7 +236,7 @@ export class TreePlantationSystem {
 
   public static getSlotAisleAccessUV(slotIndex: number): { ux: number; vy: number } {
     const s = this.getSlotUV(slotIndex);
-    return { ux: s.u + 0.5, vy: s.aisleV + 0.5 };
+    return { ux: s.u, vy: s.aisleV };
   }
 
   public static getSlotCoords(
@@ -218,13 +257,13 @@ export class TreePlantationSystem {
 
   public static getTruckBayUV(truckId: number): { ux: number; vy: number } {
     const base = PLANTATION_ZONES.loadingBayBaseUV;
-    return { ux: base.ux, vy: base.vy + (truckId % 4) * 1.15 };
+    return { ux: base.ux, vy: base.vy + (truckId % 4) * 0.14 };
   }
 
   public static getTruckDockUV(truckId: number): { ux: number; vy: number } {
     return {
-      ux: 11.4 + (truckId % 2) * 1.25,
-      vy: 4.2 + Math.floor(truckId / 2) * 2.2,
+      ux: 1.72 + (truckId % 2) * 0.22,
+      vy: 0.45 + Math.floor(truckId / 2) * 0.38,
     };
   }
 
@@ -304,8 +343,8 @@ export class TreePlantationSystem {
   private static createHarvester(id: number, cfg: PlantationLevelConfig): PlantationHarvesterAgent {
     const col = id % 3;
     const row = Math.floor(id / 3);
-    const ux = 13.8 + col * 1.6;
-    const vy = 15.3 + row * 0.9;
+    const ux = 2.05 + col * 0.3;
+    const vy = 1.82 + row * 0.16;
     return {
       id,
       ux,
@@ -326,8 +365,8 @@ export class TreePlantationSystem {
   }
 
   private static createExcavator(id: number, cfg: PlantationLevelConfig): PlantationExcavatorAgent {
-    const ux = PLANTATION_ZONES.excavatorPadUV.ux + id * 1.1;
-    const vy = PLANTATION_ZONES.excavatorPadUV.vy + id * 0.5;
+    const ux = PLANTATION_ZONES.excavatorPadUV.ux + id * 0.18;
+    const vy = PLANTATION_ZONES.excavatorPadUV.vy + id * 0.1;
     return {
       id,
       ux,
@@ -371,43 +410,43 @@ export class TreePlantationSystem {
     switch (role) {
       case 'nursery':
         return {
-          ux: 12.5 + ((id * 1.37) % 5.2),
-          vy: 12.4 + ((id * 0.89) % 2.1),
+          ux: 1.98 + ((id * 0.27) % 0.72),
+          vy: 1.44 + ((id * 0.19) % 0.26),
         };
       case 'planter': {
         const aisle = PLANTATION_AISLE_ROWS[(id * 3) % PLANTATION_AISLE_ROWS.length];
         return {
-          ux: 2.0 + ((id * 3.7) % 15.5),
-          vy: aisle + 0.5,
+          ux: 0.34 + ((id * 0.67) % 2.2),
+          vy: aisle,
         };
       }
       case 'waterer': {
         const aisle = PLANTATION_AISLE_ROWS[(id * 5 + 1) % PLANTATION_AISLE_ROWS.length];
         return {
-          ux: 1.8 + ((id * 4.1) % 15.8),
-          vy: aisle + 0.5,
+          ux: 0.3 + ((id * 0.73) % 2.3),
+          vy: aisle,
         };
       }
       case 'operator': {
         const h = ps.harvesters[id % Math.max(1, ps.harvesters.length)];
-        return h ? { ux: Math.max(1.2, h.ux - 0.6), vy: h.vy } : { ux: 13.5, vy: 16.0 };
+        return h ? { ux: Math.max(0.25, h.ux - 0.14), vy: h.vy } : { ux: 2.05, vy: 1.85 };
       }
       case 'harvester_assist': {
         const activeHarv = ps.harvesters.find((h) => h.state === 'cutting' || h.state === 'moving_to_tree');
         return activeHarv
-          ? { ux: Math.min(18.5, activeHarv.ux + 0.7), vy: activeHarv.vy }
-          : { ux: 10.2, vy: 22.5 + (id % 4) * 5 };
+          ? { ux: Math.min(2.78, activeHarv.ux + 0.14), vy: activeHarv.vy }
+          : { ux: 1.54, vy: 2.35 + (id % 4) * 0.55 };
       }
       case 'log_collector':
         return {
-          ux: PLANTATION_ZONES.collectionPadUV.ux + ((id % 3) - 1) * 0.6,
-          vy: PLANTATION_ZONES.collectionPadUV.vy + (id % 2) * 0.5,
+          ux: PLANTATION_ZONES.collectionPadUV.ux + ((id % 3) - 1) * 0.12,
+          vy: PLANTATION_ZONES.collectionPadUV.vy + (id % 2) * 0.1,
         };
       case 'transporter':
-        return id % 2 === 0 ? { ux: 11.8, vy: 5.5 } : { ux: 10.8, vy: 14.5 };
+        return id % 2 === 0 ? { ux: 1.75, vy: 0.68 } : { ux: 1.62, vy: 1.56 };
       case 'supervisor':
       default:
-        return { ux: 9.8, vy: 8.5 + (id % 3) * 7.5 };
+        return { ux: 1.5, vy: 1.25 + (id % 3) * 0.85 };
     }
   }
 
@@ -530,6 +569,14 @@ export class TreePlantationSystem {
 
       const departments = this.computeDepartmentAllocation(b.assignedWorkers, cfg.requiredWorkers);
 
+      const modular = this.getModularBonus(state);
+      const effYardCap = cfg.timberYardCapacity + modular.yardBufferBonus;
+      const preservedStored = Math.max(0, Math.min(effYardCap, Number(ps?.timberYardStored ?? 0) || 0));
+      const preservedReserve =
+        typeof ps?.reservedWoodTarget === 'number' && Number.isFinite(ps.reservedWoodTarget)
+          ? Math.max(0, Math.min(effYardCap, Math.round(ps.reservedWoodTarget)))
+          : cfg.defaultReserveWood;
+
       ps = {
         buildingId: b.id,
         stages,
@@ -548,7 +595,7 @@ export class TreePlantationSystem {
         woodHarvestedTotal: ps?.woodHarvestedTotal ?? ps?.woodProducedTotal ?? 0,
         woodSuppliedTotal: ps?.woodSuppliedTotal ?? b.realizedOutputTotal ?? 0,
         woodInTransit: 0,
-        reservedWoodTarget: cfg.defaultReserveWood,
+        reservedWoodTarget: preservedReserve,
         collectedLogsBuffer: 0,
         nextLogId: 1,
         felledLogs: [],
@@ -558,10 +605,10 @@ export class TreePlantationSystem {
         rowHarvestCounts: new Array<number>(PLANTATION_ROW_BLOCK_COUNT).fill(0),
         colHarvestCounts: new Array<number>(PLANTATION_WING_COL_COUNT).fill(0),
         lastAction: 'idle',
-        nurserySeedlings: Math.min(cfg.nurseryCapacity, 12),
+        nurserySeedlings: Math.min(cfg.nurseryCapacity, Math.max(12, Math.floor(ps?.nurserySeedlings ?? 12))),
         nurseryCapacity: cfg.nurseryCapacity,
-        timberYardStored: 0,
-        timberYardCapacity: cfg.timberYardCapacity,
+        timberYardStored: preservedStored,
+        timberYardCapacity: effYardCap,
         waterLevel: b.waterConnected && (b.waterSatisfaction ?? 0) > 0 ? 85 : 30,
         maintenanceLevel: 90,
         waterTickTimer: 0,
@@ -585,10 +632,10 @@ export class TreePlantationSystem {
     if (!Array.isArray(ps.progress) || ps.progress.length !== PLANTATION_TOTAL_SLOTS) {
       ps.progress = new Array<number>(PLANTATION_TOTAL_SLOTS).fill(0);
     }
+    const modBonus = this.getModularBonus(state);
     ps.maxTreeCap = cfg.maxTrees;
     ps.nurseryCapacity = cfg.nurseryCapacity;
-    ps.timberYardCapacity = Math.max(ps.timberYardCapacity ?? 0, cfg.timberYardCapacity);
-    ps.timberYardCapacity = cfg.timberYardCapacity;
+    ps.timberYardCapacity = cfg.timberYardCapacity + modBonus.yardBufferBonus;
     ps.requiredWorkers = cfg.requiredWorkers;
     ps.nurserySeedlings ??= 8;
     ps.timberYardStored ??= 0;
@@ -725,8 +772,8 @@ export class TreePlantationSystem {
     for (let i = 0; i < PLANTATION_TOTAL_SLOTS; i++) {
       if (ps.stages[i] === 0) continue;
       const off = offsets[i];
-      const gx = b.gx + off.dx;
-      const gy = b.gy + off.dy;
+      const gx = b.gx + Math.floor(off.dx);
+      const gy = b.gy + Math.floor(off.dy);
       const chunk = chunks.getLoadedChunkForGrid(gx, gy) ?? chunks.getTile(gx, gy).chunk;
       const idx = localTileIndex(gx, gy);
       const validSlot =
@@ -766,10 +813,10 @@ export class TreePlantationSystem {
     let wpY = targetVy;
 
     // Follow central North-South haul avenue whenever changing rows across zones
-    if (Math.abs(agent.vy - targetVy) > 0.85 && Math.abs(agent.ux - avenueU) > 0.65) {
+    if (Math.abs(agent.vy - targetVy) > 0.25 && Math.abs(agent.ux - avenueU) > 0.22) {
       wpX = avenueU;
       wpY = agent.vy;
-    } else if (Math.abs(agent.vy - targetVy) > 0.45 && Math.abs(agent.ux - targetUx) > 1.2) {
+    } else if (Math.abs(agent.vy - targetVy) > 0.14 && Math.abs(agent.ux - targetUx) > 0.35) {
       wpX = avenueU;
       wpY = targetVy;
     }
@@ -778,17 +825,18 @@ export class TreePlantationSystem {
     const dy = wpY - agent.vy;
     const dist = Math.hypot(dx, dy);
     if (dist <= 0.01) {
-      return Math.hypot(targetUx - agent.ux, targetVy - agent.vy) <= 0.16;
+      return Math.hypot(targetUx - agent.ux, targetVy - agent.vy) <= 0.08;
     }
 
-    const step = Math.min(dist, speed * dtSec);
-    agent.ux = Math.max(0.8, Math.min(19.2, agent.ux + (dx / dist) * step));
-    agent.vy = Math.max(0.8, Math.min(49.2, agent.vy + (dy / dist) * step));
-    if (Math.abs(dx) > 0.02) {
+    const scaledSpeed = speed * 0.22; // Scale corridor speed smoothly for 3×5 internal tiles
+    const step = Math.min(dist, scaledSpeed * dtSec);
+    agent.ux = Math.max(0.16, Math.min(2.84, agent.ux + (dx / dist) * step));
+    agent.vy = Math.max(0.16, Math.min(4.84, agent.vy + (dy / dist) * step));
+    if (Math.abs(dx) > 0.008) {
       agent.facing = dx >= 0 ? 1 : -1;
     }
     agent.stridePhase = (agent.stridePhase + dtSec * speed * 2.2) % (Math.PI * 2);
-    return Math.hypot(targetUx - agent.ux, targetVy - agent.vy) <= 0.18;
+    return Math.hypot(targetUx - agent.ux, targetVy - agent.vy) <= 0.09;
   }
 
   /**
@@ -915,7 +963,8 @@ export class TreePlantationSystem {
       operatorEff * (0.6 + 0.4 * collectEff) * supervisorFactor * Math.max(0.4, powerSat) * doubleShift;
     const transportSpeedMult =
       Math.max(0, transporterEff) * supervisorFactor * Math.max(0.4, powerSat) * doubleShift;
-    const yieldMult = cfg.efficiency * stewards * artisan;
+    const modBonus = this.getModularBonus(state);
+    const yieldMult = cfg.efficiency * stewards * artisan * modBonus.yieldMult;
 
     return {
       canOperateMachines,
@@ -1007,7 +1056,7 @@ export class TreePlantationSystem {
           );
           if (arrived) {
             const slotUV = this.getSlotUV(h.targetSlot);
-            h.facing = slotUV.u + 0.5 >= h.ux ? 1 : -1;
+            h.facing = slotUV.u >= h.ux ? 1 : -1;
             h.cutElapsed = 0;
             h.state = 'cutting';
           }
@@ -1029,8 +1078,8 @@ export class TreePlantationSystem {
           if (h.cutElapsed >= h.cutDuration) {
             const slot = h.targetSlot;
             const off = offsets[slot];
-            const gx = b.gx + off.dx;
-            const gy = b.gy + off.dy;
+            const gx = b.gx + Math.floor(off.dx);
+            const gy = b.gy + Math.floor(off.dy);
             const chunk = chunks.getLoadedChunkForGrid(gx, gy) ?? chunks.getTile(gx, gy).chunk;
             const idx = localTileIndex(gx, gy);
             const validOwned =
@@ -1047,8 +1096,8 @@ export class TreePlantationSystem {
                 slot,
                 rowBlock: slotInfo.rowBlock,
                 wingCol: slotInfo.wingCol,
-                ux: slotInfo.u + 0.5,
-                vy: slotInfo.v + 0.5,
+                ux: slotInfo.u,
+                vy: slotInfo.v,
                 woodAmount: woodYield,
                 state: 'felled',
                 assignedWorkerId: null,
@@ -1178,8 +1227,8 @@ export class TreePlantationSystem {
             }
           } else {
             w.carryingLog = false;
-            const standbyUx = colPad.ux + ((w.id % 3) - 1) * 0.55;
-            const standbyVy = colPad.vy + (w.id % 2) * 0.45;
+            const standbyUx = colPad.ux + ((w.id % 3) - 1) * 0.12;
+            const standbyVy = colPad.vy + (w.id % 2) * 0.1;
             const atPad = this.moveAlongInternalCorridors(w, standbyUx, standbyVy, 2.4, dtSec);
             w.task = atPad ? 'working' : 'moving';
           }
@@ -1200,34 +1249,34 @@ export class TreePlantationSystem {
           if (w.taskTimer <= 0) {
             const nextSeed = Math.floor(w.id + state.tick + Math.abs(w.ux * 7));
             if (w.role === 'transporter') {
-              const toGate = w.vy > 3.5;
-              w.targetUx = toGate ? 12.4 + (w.id % 2) : 11.4 + (w.id % 3);
-              w.targetVy = toGate ? 1.4 : 4.5 + (w.id % 3) * 1.4;
+              const toGate = w.vy > 0.72;
+              w.targetUx = toGate ? 1.68 + (w.id % 2) * 0.16 : 1.72 + (w.id % 3) * 0.14;
+              w.targetVy = toGate ? 0.35 : 0.75 + (w.id % 3) * 0.25;
               w.carryingLog = toGate && ps.timberYardStored > (ps.reservedWoodTarget ?? 0);
             } else if (w.role === 'planter') {
-              const fromNursery = w.vy > 18;
+              const fromNursery = w.vy > 2.05;
               if (fromNursery) {
-                w.targetUx = 13.5 + (w.id % 4);
-                w.targetVy = 13.2;
+                w.targetUx = 2.02 + (w.id % 4) * 0.18;
+                w.targetVy = 1.54;
               } else {
                 const aisle = PLANTATION_AISLE_ROWS[nextSeed % PLANTATION_AISLE_ROWS.length];
-                w.targetUx = 2.0 + ((nextSeed * 3.1) % 15.5);
-                w.targetVy = aisle + 0.5;
+                w.targetUx = 0.34 + ((nextSeed * 0.53) % 2.25);
+                w.targetVy = aisle;
               }
               w.carryingLog = false;
             } else if (w.role === 'waterer') {
               const aisle = PLANTATION_AISLE_ROWS[nextSeed % PLANTATION_AISLE_ROWS.length];
-              w.targetUx = 1.6 + ((nextSeed * 4.3) % 16.0);
-              w.targetVy = aisle + 0.5;
+              w.targetUx = 0.28 + ((nextSeed * 0.61) % 2.35);
+              w.targetVy = aisle;
               w.carryingLog = false;
             } else if (w.role === 'harvester_assist') {
               const activeHarv = ps.harvesters.find((h) => h.state === 'cutting' || h.state === 'moving_to_tree');
               if (activeHarv) {
-                w.targetUx = Math.min(18.5, activeHarv.ux + 0.7);
+                w.targetUx = Math.min(2.78, activeHarv.ux + 0.14);
                 w.targetVy = activeHarv.vy;
               } else {
-                w.targetUx = 10.2;
-                w.targetVy = 21.5 + (nextSeed % 5) * 4;
+                w.targetUx = 1.54;
+                w.targetVy = 2.3 + (nextSeed % 5) * 0.45;
               }
             } else {
               const home = this.getWorkerHomeAndTarget(w.id + (nextSeed % 3), w.role, ps);
@@ -1256,7 +1305,7 @@ export class TreePlantationSystem {
           if (exc.carryingWood > 0.01) {
             const availTruck = this.pickTruckForLoading(ps);
             exc.targetTruckId = availTruck?.id ?? null;
-            const tx = availTruck ? availTruck.ux + 0.85 : PLANTATION_ZONES.loadingBayBaseUV.ux + 0.85;
+            const tx = availTruck ? availTruck.ux + 0.18 : PLANTATION_ZONES.loadingBayBaseUV.ux + 0.18;
             const ty = availTruck ? availTruck.vy : PLANTATION_ZONES.loadingBayBaseUV.vy;
             exc.targetUx = tx;
             exc.targetVy = ty;
@@ -1293,7 +1342,7 @@ export class TreePlantationSystem {
             if (exc.carryingWood > 0.01) {
               const truck = this.pickTruckForLoading(ps);
               exc.targetTruckId = truck?.id ?? null;
-              exc.targetUx = truck ? truck.ux + 0.85 : PLANTATION_ZONES.loadingBayBaseUV.ux + 0.85;
+              exc.targetUx = truck ? truck.ux + 0.18 : PLANTATION_ZONES.loadingBayBaseUV.ux + 0.18;
               exc.targetVy = truck ? truck.vy : PLANTATION_ZONES.loadingBayBaseUV.vy;
               exc.state = 'moving_to_truck';
             } else {
@@ -1314,7 +1363,7 @@ export class TreePlantationSystem {
             truck = this.pickTruckForLoading(ps) ?? undefined;
             exc.targetTruckId = truck?.id ?? null;
           }
-          const destUx = truck ? truck.ux + 0.85 : PLANTATION_ZONES.loadingBayBaseUV.ux + 0.85;
+          const destUx = truck ? truck.ux + 0.18 : PLANTATION_ZONES.loadingBayBaseUV.ux + 0.18;
           const destVy = truck ? truck.vy : PLANTATION_ZONES.loadingBayBaseUV.vy;
           exc.targetUx = destUx;
           exc.targetVy = destVy;
@@ -1706,15 +1755,15 @@ export class TreePlantationSystem {
       ps.nurserySeedlings = Number(Math.min(ps.nurseryCapacity, ps.nurserySeedlings + nurseryRate).toFixed(2));
     }
 
-    // 3. Validate tile ownership inside 20x50 perimeter & advance 4-stage tree growth
+    // 3. Validate tile ownership inside 3×5 perimeter & advance 4-stage tree growth
     const offsets = this.getSlotOffsets(b.rotation === 1 ? 1 : 0);
     const progressStep = (100 / cfg.growSeconds) * growthSpeedMult;
     let activeTrees = 0;
 
     for (let i = 0; i < PLANTATION_TOTAL_SLOTS; i++) {
       const off = offsets[i];
-      const gx = b.gx + off.dx;
-      const gy = b.gy + off.dy;
+      const gx = b.gx + Math.floor(off.dx);
+      const gy = b.gy + Math.floor(off.dy);
       const chunk = chunks.getLoadedChunkForGrid(gx, gy) ?? chunks.getTile(gx, gy).chunk;
       const idx = localTileIndex(gx, gy);
       const ownedUnlocked =
@@ -1755,8 +1804,8 @@ export class TreePlantationSystem {
       for (let i = 0; i < PLANTATION_TOTAL_SLOTS && activeTrees < cfg.maxTrees && plantedThisTick < maxPlantBudget && ps.nurserySeedlings >= 1; i++) {
         if (ps.stages[i] !== 0 || claimedForCut.has(i)) continue;
         const off = offsets[i];
-        const gx = b.gx + off.dx;
-        const gy = b.gy + off.dy;
+        const gx = b.gx + Math.floor(off.dx);
+        const gy = b.gy + Math.floor(off.dy);
         const chunk = chunks.getLoadedChunkForGrid(gx, gy) ?? chunks.getTile(gx, gy).chunk;
         const idx = localTileIndex(gx, gy);
         if ((chunk.flags[idx] & TileFlag.Unlocked) === 0 || chunk.buildingRef[idx] !== b.id) {

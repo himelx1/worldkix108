@@ -114,16 +114,58 @@ export class TradeHouseSystem {
     return Math.max(1, Math.min(TRADE_HOUSE_LEVEL_SPECS.length, Math.floor(b.level || 1)));
   }
 
+  public static getModularBonus(state: WorldEngineState): {
+    storageMult: number;
+    sellRateMult: number;
+    fxPriceBonus: number;
+    activeExtensions: number;
+  } {
+    let storageMult = 1.0;
+    let sellRateMult = 1.0;
+    let fxPriceBonus = 1.0;
+    let activeExtensions = 0;
+
+    for (const b of state.buildings) {
+      if (b.status === 'constructing' || !b.enabled) continue;
+      const def = BUILDINGS[b.defId];
+      if (!def || def.modularGroup !== 'trade_exchange' || def.modularRole !== 'extension') continue;
+      activeExtensions++;
+      if (b.defId === 'trade_customs_hall_wing') {
+        sellRateMult += 0.15;
+        fxPriceBonus += 0.05;
+      } else if (b.defId === 'trade_cold_cargo_wing') {
+        storageMult += 0.35;
+        sellRateMult += 0.1;
+      } else if (b.defId === 'trade_export_yard_wing') {
+        storageMult += 0.45;
+        sellRateMult += 0.3;
+      } else {
+        storageMult += 0.15;
+        sellRateMult += 0.1;
+      }
+    }
+
+    return {
+      storageMult: Math.min(2.5, storageMult),
+      sellRateMult: Math.min(2.2, sellRateMult),
+      fxPriceBonus: Math.min(1.25, fxPriceBonus),
+      activeExtensions,
+    };
+  }
+
   public static getStorageCapPerItem(state: WorldEngineState): number {
     const b = this.getTradeHouseBuilding(state);
     if (!b || b.status === 'constructing') return 0;
-    return getTradeHouseLevelSpec(b.level).storageCapPerItem;
+    const base = getTradeHouseLevelSpec(b.level).storageCapPerItem;
+    if (!Number.isFinite(base)) return base;
+    return Math.round(base * this.getModularBonus(state).storageMult);
   }
 
   public static getHourlySellCapPerItem(state: WorldEngineState): number {
     const b = this.getTradeHouseBuilding(state);
     if (!b || b.status === 'constructing') return 0;
-    return getTradeHouseLevelSpec(b.level).hourlySellCapPerItem;
+    const base = getTradeHouseLevelSpec(b.level).hourlySellCapPerItem;
+    return Math.round(base * this.getModularBonus(state).sellRateMult);
   }
 
   public static getStoredAmount(state: WorldEngineState, rid: ResourceId): number {
@@ -240,6 +282,7 @@ export class TradeHouseSystem {
     if (state.activeEvent?.id === 'merchant_caravan') mult *= 1.18;
     const hasCustoms = state.buildings.some((b) => b.status === 'active' && BUILDINGS[b.defId]?.isCustoms);
     if (hasCustoms) mult *= 1.04;
+    mult *= this.getModularBonus(state).fxPriceBonus;
     worldFx *= mult;
     return Math.max(0.05, round2(worldFx));
   }

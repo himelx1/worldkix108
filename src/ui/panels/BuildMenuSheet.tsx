@@ -10,10 +10,14 @@ import {
   Grid,
   Hammer,
   HelpCircle,
+  Layers,
   Lock,
   Mountain,
+  Scale,
   Trees,
   Truck,
+  Wrench,
+  X,
   Zap,
 } from 'lucide-react';
 import { formatInGameHourlyRate, getRecipeHourlyAmount } from '../../core/Formatters';
@@ -24,8 +28,10 @@ import {
   ERA_TIERS,
   EraTier,
   getBuildingLevelMultiplier,
+  getBuildingVariants,
   getCorporateLevelTitle,
   isLargeFactory,
+  SizeVariant,
 } from '../../data/buildings.data';
 import { RESOURCES, ResourceId } from '../../data/resources.data';
 import { BUILDABLE_ROADS, RoadType } from '../../data/roads.data';
@@ -40,6 +46,7 @@ import { BuildingSystem } from '../../systems/BuildingSystem';
 import { EconomySystem } from '../../systems/EconomySystem';
 import { PLANTATION_LEVELS, PLANTATION_TOTAL_SLOTS, TreePlantationSystem } from '../../systems/TreePlantationSystem';
 import { GameController, GameSnapshot } from '../bridge/GameController';
+import { BuildingPreviewIcon } from '../components/BuildingPreviewIcon';
 import { SheetContainer } from './SheetContainer';
 
 type FilterTab =
@@ -63,61 +70,14 @@ const SERVICE_CATS: BuildingCategory[] = [
   'recreational',
 ];
 
-const BuildingMiniPreview: React.FC<{ def: BuildingDef }> = ({ def }) => (
-  <svg
-    viewBox="0 0 44 44"
-    className="w-11 h-11 shrink-0 rounded-xl bg-[#07150e] border border-emerald-800/60 p-1 shadow-inner"
-    aria-hidden="true"
-  >
-    <polygon points="22,28 38,34 22,40 6,34" fill="#1b4332" stroke="#2d6a4f" strokeWidth="1" />
-    {def.category === 'agricultural' || def.isScenic || def.visualStyle === 'park' || def.visualStyle === 'fountain' || def.visualStyle === 'botanical' ? (
-      <>
-        <polygon points="22,24 35,30 22,36 9,30" fill={def.roofColor} />
-        <circle cx="16" cy="29" r="2.4" fill={def.accentColor} />
-        <circle cx="28" cy="29" r="2.4" fill={def.accentColor} />
-        <rect x="19" y="14" width="6" height="9" fill={def.wallColor} />
-        <polygon points="22,9 27,14 17,14" fill={def.accentColor} />
-      </>
-    ) : def.requiredDeposit || def.visualStyle === 'mine' || def.visualStyle === 'quarry' ? (
-      <>
-        <ellipse cx="22" cy="31" rx="10" ry="5" fill="#1e293b" />
-        <polyline points="14,32 22,12 30,32" fill="none" stroke={def.accentColor} strokeWidth="2.4" />
-        <circle cx="22" cy="16" r="2.8" fill="#e2e8f0" />
-        <rect x="26" y="27" width="8" height="6" fill={def.wallColor} />
-      </>
-    ) : def.category === 'industrial' || def.hasSmoke || def.visualStyle === 'power_plant' || def.visualStyle === 'smelter' ? (
-      <>
-        <polygon points="11,20 22,25 22,36 11,31" fill={def.wallColor} />
-        <polygon points="22,25 33,20 33,31 22,36" fill={def.wallColor} fillOpacity="0.72" />
-        <polygon points="22,14 33,19 22,24 11,19" fill={def.roofColor} />
-        <rect x="15" y="7" width="3.5" height="10" fill="#475569" />
-        <rect x="25" y="5" width="3.5" height="12" fill="#475569" />
-        <rect x="15" y="7" width="3.5" height="2" fill={def.accentColor} />
-        <rect x="25" y="5" width="3.5" height="2" fill={def.accentColor} />
-      </>
-    ) : def.powerSourceKind === 'wind' || def.visualStyle === 'wind_turbine' || def.visualStyle === 'watchtower' ? (
-      <>
-        <rect x="20" y="13" width="4" height="21" fill="#cbd5e1" />
-        <line x1="22" y1="14" x2="22" y2="5" stroke={def.accentColor} strokeWidth="2.2" />
-        <line x1="22" y1="14" x2="13" y2="20" stroke={def.accentColor} strokeWidth="2.2" />
-        <line x1="22" y1="14" x2="31" y2="20" stroke={def.accentColor} strokeWidth="2.2" />
-      </>
-    ) : (
-      <>
-        <polygon points="11,19 22,24 22,36 11,31" fill={def.wallColor} />
-        <polygon points="22,24 33,19 33,31 22,36" fill={def.wallColor} fillOpacity="0.72" />
-        <polygon points="22,9 35,18 22,25 9,18" fill={def.roofColor} />
-        <circle cx="22" cy="15" r="2.4" fill={def.accentColor} />
-      </>
-    )}
-  </svg>
-);
-
 export const BuildMenuSheet: React.FC<{ snap: GameSnapshot }> = ({ snap }) => {
   const [tab, setTab] = useState<FilterTab>('all');
   const [eraFilter, setEraFilter] = useState<'all' | EraTier>('all');
+  const [sizeFilter, setSizeFilter] = useState<'all' | SizeVariant>('all');
   const [query, setQuery] = useState('');
   const [expandedTipId, setExpandedTipId] = useState<string | null>(null);
+  const [compareGroup, setCompareGroup] = useState<string | null>(null);
+  const [visibleLimit, setVisibleLimit] = useState<number>(40);
 
   const viewCenter = GameController.getViewportCenterGrid();
   const [gridStartX, setGridStartX] = useState<number>(() => viewCenter.gx - 5);
@@ -175,7 +135,15 @@ export const BuildMenuSheet: React.FC<{ snap: GameSnapshot }> = ({ snap }) => {
     if (eraFilter !== 'all' && b.eraTier !== eraFilter) {
       return false;
     }
-    if (q && !b.name.toLowerCase().includes(q) && !b.description.toLowerCase().includes(q)) {
+    if (sizeFilter !== 'all' && b.sizeVariant !== sizeFilter) {
+      return false;
+    }
+    if (
+      q &&
+      !b.name.toLowerCase().includes(q) &&
+      !b.description.toLowerCase().includes(q) &&
+      !(b.machineryLabel?.toLowerCase().includes(q) ?? false)
+    ) {
       return false;
     }
     if (tab === 'roads') {
@@ -198,6 +166,8 @@ export const BuildMenuSheet: React.FC<{ snap: GameSnapshot }> = ({ snap }) => {
     if (tab === 'energy') return b.category === 'energy' || b.category === 'environmental';
     return b.category === tab;
   });
+  const displayedBuildings = filteredBuildings.slice(0, visibleLimit);
+  const compareVariants = compareGroup ? getBuildingVariants(compareGroup) : [];
 
   const unlockedRoads = BUILDABLE_ROADS.filter(
     (r) => state.level >= r.unlockLevel && (!r.requiredTech || state.unlockedTechIds.includes(r.requiredTech))
@@ -232,16 +202,22 @@ export const BuildMenuSheet: React.FC<{ snap: GameSnapshot }> = ({ snap }) => {
       <input
         type="search"
         value={query}
-        onChange={(e) => setQuery(e.target.value)}
-        placeholder={`Search ${BUILDING_LIST.length} blueprints (e.g. Plantation, Port, HQ, Skyscraper, Rail)...`}
+        onChange={(e) => {
+          setQuery(e.target.value);
+          setVisibleLimit(40);
+        }}
+        placeholder={`Search ${BUILDING_LIST.length} blueprints (e.g. Small, Large, Modular, Refinery, Rail)...`}
         className="w-full mb-2.5 px-3 py-2.5 rounded-xl bg-[#07150e] border border-emerald-800/60 text-xs text-stone-100 placeholder:text-stone-500 focus:outline-none focus:border-amber-400"
       />
 
       {/* Era Tier I-VI Filter Row */}
-      <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-2 mb-2">
+      <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-2">
         <button
           type="button"
-          onClick={() => setEraFilter('all')}
+          onClick={() => {
+            setEraFilter('all');
+            setVisibleLimit(40);
+          }}
           className={`min-h-[34px] px-2.5 rounded-lg text-[11px] font-bold whitespace-nowrap shrink-0 border ${
             eraFilter === 'all'
               ? 'bg-emerald-500 border-emerald-400 text-stone-950'
@@ -257,7 +233,10 @@ export const BuildMenuSheet: React.FC<{ snap: GameSnapshot }> = ({ snap }) => {
             <button
               key={era}
               type="button"
-              onClick={() => setEraFilter(era)}
+              onClick={() => {
+                setEraFilter(era);
+                setVisibleLimit(40);
+              }}
               title={meta.summary}
               className={`min-h-[34px] px-2.5 rounded-lg text-[11px] font-bold whitespace-nowrap shrink-0 border ${
                 active
@@ -271,6 +250,37 @@ export const BuildMenuSheet: React.FC<{ snap: GameSnapshot }> = ({ snap }) => {
         })}
       </div>
 
+      {/* Size Variant Filter Row */}
+      <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-2 mb-1">
+        {(
+          [
+            ['all', 'All Sizes'],
+            ['small', 'Small (S)'],
+            ['medium', 'Medium (M)'],
+            ['large', 'Large (L)'],
+          ] as Array<['all' | SizeVariant, string]>
+        ).map(([sz, label]) => (
+          <button
+            key={sz}
+            type="button"
+            onClick={() => {
+              setSizeFilter(sz);
+              setVisibleLimit(40);
+            }}
+            className={`min-h-[32px] px-2.5 rounded-lg text-[11px] font-bold whitespace-nowrap shrink-0 border ${
+              sizeFilter === sz
+                ? 'bg-cyan-400 border-cyan-300 text-stone-950'
+                : 'bg-[#08160f] border-emerald-900/60 text-stone-300 hover:text-white'
+            }`}
+          >
+            {label}
+          </button>
+        ))}
+        <span className="ml-auto text-[10px] text-stone-400 whitespace-nowrap pr-1 tabular-nums">
+          {filteredBuildings.length} shown
+        </span>
+      </div>
+
       {/* Interactive Filter Tabs */}
       <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-3 mb-3 border-b border-emerald-800/45">
         {(
@@ -280,7 +290,7 @@ export const BuildMenuSheet: React.FC<{ snap: GameSnapshot }> = ({ snap }) => {
             ['residential', 'Housing'],
             ['farming_fishing', 'Farm & Fish'],
             ['production', 'Craft'],
-            ['industrial', 'Industry & Mega'],
+            ['industrial', 'Industry & Plants'],
             ['markets_trade', 'Markets & Trade'],
             ['corporate', 'Corporate'],
             ['government', 'Gov'],
@@ -292,7 +302,10 @@ export const BuildMenuSheet: React.FC<{ snap: GameSnapshot }> = ({ snap }) => {
           <button
             key={id}
             type="button"
-            onClick={() => setTab(id)}
+            onClick={() => {
+              setTab(id);
+              setVisibleLimit(40);
+            }}
             className={`min-h-[44px] px-3.5 rounded-xl text-xs whitespace-nowrap shrink-0 transition-all ${
               tab === id
                 ? 'bg-gradient-to-b from-amber-400 to-amber-500 text-stone-950 font-bold shadow-[inset_0_1px_0_rgba(255,255,255,0.45),0_2px_0_#92400e]'
@@ -581,7 +594,7 @@ export const BuildMenuSheet: React.FC<{ snap: GameSnapshot }> = ({ snap }) => {
           </div>
         ) : null}
 
-        {filteredBuildings.map((b) => {
+        {displayedBuildings.map((b) => {
           const blueprintLvl = clampBuildingLevel(b, state.unlockedBuildingLevels?.[b.id] ?? 1);
           const maxLevel = getEffectiveMaxLevel(b);
           const existingCount = state.buildings.filter((inst) => inst.defId === b.id).length;
@@ -592,6 +605,7 @@ export const BuildMenuSheet: React.FC<{ snap: GameSnapshot }> = ({ snap }) => {
           const showTip = expandedTipId === b.id;
           const largeFactory = isLargeFactory(b);
           const rotatable = b.width !== b.height && b.footprintRotatable !== false;
+          const variantsCount = b.variantGroup ? getBuildingVariants(b.variantGroup).length : 0;
 
           const outputLines = b.isAutomatedTreePlantation
             ? [
@@ -653,7 +667,7 @@ export const BuildMenuSheet: React.FC<{ snap: GameSnapshot }> = ({ snap }) => {
             >
               {/* Header */}
               <div className="flex items-start gap-2.5 min-w-0">
-                <BuildingMiniPreview def={b} />
+                <BuildingPreviewIcon def={b} />
                 <div className="flex-1 min-w-0">
                   <div className="flex items-center justify-between gap-1.5 min-w-0">
                     <span className="text-sm font-bold text-stone-100 truncate">{b.name}</span>
@@ -662,18 +676,45 @@ export const BuildMenuSheet: React.FC<{ snap: GameSnapshot }> = ({ snap }) => {
                       {rotatable ? ' ↻' : ''}
                     </span>
                   </div>
-                  <div className="flex items-center gap-1.5 mt-0.5 text-[10px] font-semibold">
+                  <div className="flex flex-wrap items-center gap-1.5 mt-0.5 text-[10px] font-semibold">
                     <span
                       className="px-1.5 py-0.5 rounded bg-[#07150e] border border-emerald-900/70"
                       style={{ color: ERA_TIERS[b.eraTier].color }}
                     >
                       {ERA_TIERS[b.eraTier].shortName}
                     </span>
+                    {b.sizeVariant ? (
+                      <span
+                        className={`px-1.5 py-0.5 rounded border uppercase ${
+                          b.sizeVariant === 'large'
+                            ? 'bg-amber-950/70 border-amber-700/60 text-amber-300'
+                            : b.sizeVariant === 'medium'
+                              ? 'bg-sky-950/70 border-sky-700/60 text-sky-300'
+                              : 'bg-emerald-950/70 border-emerald-700/60 text-emerald-300'
+                        }`}
+                      >
+                        {b.sizeVariant === 'small' ? 'S' : b.sizeVariant === 'medium' ? 'M' : 'L'}
+                      </span>
+                    ) : null}
+                    {b.modularRole ? (
+                      <span className="px-1.5 py-0.5 rounded bg-cyan-950/70 border border-cyan-700/60 text-cyan-200 inline-flex items-center gap-0.5">
+                        <Layers className="w-2.5 h-2.5" />
+                        {b.modularRole === 'core' ? 'Modular Core' : 'Modular Wing'}
+                      </span>
+                    ) : null}
                     <span className="text-stone-400">Tier {b.industrialTier}</span>
                   </div>
                   <p className="text-[11px] text-emerald-200/90 font-medium line-clamp-2 mt-0.5 leading-snug tabular-nums">
                     {bpSummary.headline}
                   </p>
+                  {bpStats.machineryLabel ? (
+                    <div className="flex items-center gap-1 text-[10px] text-stone-400 mt-0.5 truncate">
+                      <Wrench className="w-2.5 h-2.5 shrink-0 text-amber-300/80" />
+                      <span className="truncate">
+                        {bpStats.machineryLabel} · Maint {bpStats.upkeepPerMin}c/m
+                      </span>
+                    </div>
+                  ) : null}
                   {b.corporateSector ? (
                     <div className="flex items-center gap-1 text-[10px] font-semibold text-cyan-300 mt-1">
                       <Building2 className="w-3 h-3 shrink-0" />
@@ -685,7 +726,7 @@ export const BuildMenuSheet: React.FC<{ snap: GameSnapshot }> = ({ snap }) => {
                     <div className="flex items-center gap-1 text-[10px] font-semibold text-lime-300 mt-1">
                       <Trees className="w-3 h-3 shrink-0" />
                       <span>
-                        10×20 Office + Timber Yard + {PLANTATION_TOTAL_SLOTS}-Plot Rows ·{' '}
+                        2×2 Office + Timber Yard + {PLANTATION_TOTAL_SLOTS}-Plot Rows ·{' '}
                         {PLANTATION_LEVELS[0].maxTrees}–
                         {PLANTATION_LEVELS[PLANTATION_LEVELS.length - 1].maxTrees} Trees · Lv.1→Lv.{maxLevel}
                       </span>
@@ -694,7 +735,7 @@ export const BuildMenuSheet: React.FC<{ snap: GameSnapshot }> = ({ snap }) => {
                     <div className="flex items-center gap-1 text-[10px] font-semibold text-cyan-300 mt-1">
                       <Building2 className="w-3 h-3 shrink-0" />
                       <span>
-                        3×2 Hall + 3×18 Temp Yard · Lv.1→Lv.{maxLevel} · Unique (1/World)
+                        3×5 Customs Hall &amp; Export Bays · Lv.1→Lv.{maxLevel} · Unique (1/World)
                       </span>
                     </div>
                   ) : b.role === 'icf_bank' ? (
@@ -708,7 +749,7 @@ export const BuildMenuSheet: React.FC<{ snap: GameSnapshot }> = ({ snap }) => {
                     <div className="flex items-center gap-1 text-[10px] font-semibold text-amber-300 mt-1">
                       <Factory className="w-3 h-3 shrink-0" />
                       <span>
-                        Mega Factory ({b.width}×{b.height}) · Lv.1→Lv.{maxLevel}
+                        Large Industrial Plant ({b.width}×{b.height}) · Lv.1→Lv.{maxLevel}
                       </span>
                     </div>
                   ) : null}
@@ -919,6 +960,17 @@ export const BuildMenuSheet: React.FC<{ snap: GameSnapshot }> = ({ snap }) => {
                       </button>
                     ) : null}
 
+                    {variantsCount > 1 && b.variantGroup ? (
+                      <button
+                        type="button"
+                        onClick={() => setCompareGroup(b.variantGroup ?? null)}
+                        title="Compare Small / Medium / Large size variants"
+                        className="min-h-[44px] px-2.5 rounded-xl bg-[#0b1f29] border border-cyan-700/60 text-cyan-200 hover:text-white text-xs font-semibold flex items-center gap-1 shrink-0"
+                      >
+                        <Scale className="w-3.5 h-3.5" />
+                        S/M/L
+                      </button>
+                    ) : null}
                     {b.requiredDeposit ? (
                       <button
                         type="button"
@@ -981,7 +1033,112 @@ export const BuildMenuSheet: React.FC<{ snap: GameSnapshot }> = ({ snap }) => {
             </div>
           );
         })}
+
+        {filteredBuildings.length > visibleLimit ? (
+          <div className="col-span-full flex justify-center pt-1">
+            <button
+              type="button"
+              onClick={() => setVisibleLimit((prev) => prev + 40)}
+              className="min-h-[44px] px-5 rounded-xl bg-[#10291d] border border-emerald-600/60 text-emerald-200 hover:text-white font-bold text-xs tabular-nums"
+            >
+              Show More (+40) · Showing {displayedBuildings.length} of {filteredBuildings.length}
+            </button>
+          </div>
+        ) : null}
       </div>
+
+      {/* Compare S/M/L Variant Modal */}
+      {compareGroup && compareVariants.length > 0 ? (
+        <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-3">
+          <div className="w-full max-w-2xl max-h-[85vh] overflow-y-auto rounded-2xl bg-[#0b1f15] border border-emerald-600/70 p-4 space-y-3 shadow-2xl tabular-nums">
+            <div className="flex items-center justify-between gap-2">
+              <div>
+                <div className="text-[10px] font-bold uppercase tracking-wider text-cyan-300">
+                  Size Variant Comparison (S / M / L)
+                </div>
+                <div className="text-sm font-bold text-stone-100 capitalize">
+                  {compareGroup.replace(/_/g, ' ')} Family
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setCompareGroup(null)}
+                className="min-w-[44px] min-h-[44px] rounded-xl bg-[#07150e] border border-emerald-800/60 text-stone-300 hover:text-white flex items-center justify-center"
+                aria-label="Close comparison"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+              {compareVariants.map((v) => {
+                const vLvl = clampBuildingLevel(v, state.unlockedBuildingLevels?.[v.id] ?? 1);
+                const vStats = getBuildingStatsAtLevel(v, vLvl);
+                const vReq = BuildingSystem.getGlobalBuildRequirements(v.id, state, vLvl);
+                return (
+                  <div
+                    key={v.id}
+                    className={`p-3 rounded-xl border flex flex-col justify-between gap-2 ${
+                      vReq.readyToPlace
+                        ? 'bg-[#10291d] border-emerald-500/65'
+                        : 'bg-[#07150e] border-emerald-900/60'
+                    }`}
+                  >
+                    <div className="space-y-1.5">
+                      <div className="flex items-center justify-between gap-1">
+                        <span className="text-xs font-bold text-stone-100 truncate">{v.name}</span>
+                        <span className="px-1.5 py-0.5 rounded bg-cyan-950 border border-cyan-700/60 text-cyan-200 text-[10px] font-bold uppercase shrink-0">
+                          {v.sizeVariant ?? 'std'}
+                        </span>
+                      </div>
+                      <div className="text-[11px] text-amber-300 font-semibold">
+                        Footprint: {v.width}×{v.height} · Lv.{v.unlockLevel}+
+                      </div>
+                      <div className="text-[11px] text-stone-300 space-y-0.5">
+                        <div>Cost: <strong className="text-amber-300">{v.coinCost.toLocaleString()}C</strong></div>
+                        {vStats.totalHourlyOutput > 0 ? (
+                          <div>Output: <strong className="text-emerald-300">{formatInGameHourlyRate(vStats.totalHourlyOutput)}/hr</strong></div>
+                        ) : null}
+                        {vStats.housingCapacity > 0 ? (
+                          <div>Housing: <strong className="text-sky-300">{vStats.housingCapacity}</strong></div>
+                        ) : null}
+                        {vStats.totalStorageBonus > 0 ? (
+                          <div>Storage: <strong className="text-sky-300">+{vStats.totalStorageBonus}</strong></div>
+                        ) : null}
+                        <div>Workers: <strong>{vStats.minWorkers}–{vStats.maxWorkers}</strong></div>
+                        <div>Utilities: <strong>{vStats.powerDemand} MW · {vStats.waterDemand} W</strong></div>
+                        <div>
+                          Maint: <strong className="text-stone-200">{vStats.facilityUpkeepPerMin} + {vStats.maintenanceCostPerMin} = {vStats.upkeepPerMin}c/m</strong>
+                        </div>
+                        {vStats.machineryLabel ? (
+                          <div className="text-[10px] text-stone-400">Gear: {vStats.machineryLabel}</div>
+                        ) : null}
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      disabled={!vReq.unlocked}
+                      onClick={() => {
+                        GameController.setTool({
+                          mode: 'build',
+                          defId: v.id,
+                          rotation: 0,
+                          targetLevel: vLvl,
+                        });
+                        setCompareGroup(null);
+                        GameController.setActiveSheet('none');
+                      }}
+                      className="w-full min-h-[40px] px-2.5 rounded-xl bg-amber-400 disabled:bg-stone-800 disabled:text-stone-500 text-stone-950 font-bold text-xs"
+                    >
+                      {vReq.unlocked ? `Select (${v.width}×${v.height})` : `Lv.${v.unlockLevel} Locked`}
+                    </button>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        </div>
+      ) : null}
     </SheetContainer>
   );
 };

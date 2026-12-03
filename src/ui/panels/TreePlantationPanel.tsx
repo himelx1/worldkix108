@@ -9,17 +9,11 @@ import {
   X,
 } from 'lucide-react';
 import { formatInGameHourlyRate } from '../../core/Formatters';
-import type {
-  BuildingInstance,
-  BuildingOperatingMode,
-  BuildingPriorityLevel,
-  BuildingScheduleMode,
-  WorldEngineState,
-} from '../../core/GameState';
-import { BUILDINGS, getBuildingFootprint } from '../../data/buildings.data';
+import type { BuildingInstance, WorldEngineState } from '../../core/GameState';
+import { BUILDINGS, ERA_TIERS, getBuildingFootprint } from '../../data/buildings.data';
+import { getBuildingDetailedTelemetry } from '../../systems/BuildingCapabilities';
 import {
   BuildingCostCalculator,
-  DEFAULT_BUILDING_SETTINGS,
   getEffectiveMaxLevel,
 } from '../../systems/BuildingSimulation';
 import { BuildingSystem } from '../../systems/BuildingSystem';
@@ -28,6 +22,9 @@ import {
   TreePlantationSystem,
 } from '../../systems/TreePlantationSystem';
 import { GameController } from '../bridge/GameController';
+import { BuildingPreviewIcon } from '../components/BuildingPreviewIcon';
+import { BuildingOperatingControls } from './building-info/BuildingOperatingControls';
+import { BuildingUtilitiesAndCosts } from './building-info/BuildingUtilitiesAndCosts';
 
 interface TreePlantationPanelProps {
   building: BuildingInstance;
@@ -103,6 +100,7 @@ export const TreePlantationPanel: React.FC<TreePlantationPanelProps> = ({
 
   const yardPct = Math.min(100, Math.round((yardStored / Math.max(1, yardCapacity)) * 100));
   const reserveLinePct = Math.min(100, Math.round((reserveTarget / Math.max(1, yardCapacity)) * 100));
+  const modularBonus = TreePlantationSystem.getModularBonus(state);
 
   const theoreticalRate = b.theoreticalHourlyRate ?? TreePlantationSystem.getTheoreticalHourlyWood(b.level);
   const actualRate = b.status === 'active' ? (b.actualHourlyRate ?? 0) : 0;
@@ -111,18 +109,24 @@ export const TreePlantationPanel: React.FC<TreePlantationPanelProps> = ({
       ? Math.min(150, Math.round((actualRate / theoreticalRate) * 100))
       : 0;
 
-  const waterSatPct = b.waterConnected ? Math.round((b.waterSatisfaction ?? 0) * 100) : 0;
-  const powerSatPct = b.powerConnected ? Math.round((b.powerSatisfaction ?? 0) * 100) : 0;
+  const telemetry = getBuildingDetailedTelemetry(
+    b,
+    state,
+    GameController.engine.chunks,
+    GameController.engine.roadNet,
+    GameController.engine.workforce
+  );
+  if (!telemetry) return null;
   const waterLevelPct = Math.round(ps?.waterLevel ?? 0);
   const maintLevelPct = Math.round(ps?.maintenanceLevel ?? 0);
-  const roadConnected =
-    GameController.engine.roadNet.getCachedRoadAccess(b, GameController.engine.chunks)
-      .connectedCluster > 0;
-
-  const statusText =
-    b.status === 'constructing'
-      ? `Building (${Math.round(b.buildProgress * 100)}%)`
-      : b.status.replace(/_/g, ' ');
+  const statusToneClass =
+    telemetry.statusTone === 'good'
+      ? 'text-emerald-300'
+      : telemetry.statusTone === 'warn'
+        ? 'text-amber-300'
+        : telemetry.statusTone === 'bad'
+          ? 'text-rose-300'
+          : 'text-stone-300';
 
   const departments =
     ps?.departments ?? TreePlantationSystem.computeDepartmentAllocation(b.assignedWorkers, requiredWorkers);
@@ -131,24 +135,28 @@ export const TreePlantationPanel: React.FC<TreePlantationPanelProps> = ({
 
   return (
     <div className="pointer-events-auto fixed bottom-24 inset-x-0 z-30 flex justify-center px-3">
-      <div className="w-full max-w-md min-w-0 max-h-[68vh] overflow-y-auto bg-[#0c1d15]/96 backdrop-blur-md border border-emerald-700/60 rounded-2xl p-3.5 shadow-[0_16px_40px_rgba(0,0,0,0.6)] space-y-3 text-xs tabular-nums">
+      <div className="w-full max-w-md min-w-0 max-h-[70vh] overflow-y-auto bg-[#0c1d15]/96 backdrop-blur-md border border-emerald-700/60 rounded-2xl p-3.5 shadow-[0_16px_40px_rgba(0,0,0,0.6)] space-y-3 text-xs tabular-nums">
         {/* 1. Factory Overview */}
         <section className="space-y-1.5">
-          <div className="flex items-start justify-between gap-2 min-w-0">
-            <div className="min-w-0">
-              <div className="text-[10px] font-semibold uppercase tracking-wider text-emerald-400">
-                Factory Overview
-              </div>
-              <div className="text-sm font-bold text-stone-100 truncate">
-                {def.name} · Lv.{b.level}/{maxLevel}
-              </div>
-              <div className="text-[11px] text-stone-300 mt-0.5">
-                Status:{' '}
-                <span className={b.status === 'active' ? 'text-emerald-300 font-semibold capitalize' : 'text-amber-300 font-semibold capitalize'}>
-                  {statusText}
-                </span>
-                {' · '}
-                {fp.width}×{fp.height} Yard ({geom.mainWidth}×{geom.mainHeight} Office)
+          <div className="flex items-start justify-between gap-2.5 min-w-0">
+            <div className="flex items-start gap-2.5 min-w-0">
+              <BuildingPreviewIcon def={def} className="w-12 h-12 shrink-0" />
+              <div className="min-w-0">
+                <div className="text-sm font-bold text-stone-100 truncate">
+                  {def.name} · Lv.{b.level}/{maxLevel}
+                </div>
+                <div
+                  className="text-[11px] font-semibold mt-0.5 truncate"
+                  style={{ color: ERA_TIERS[def.eraTier].color }}
+                >
+                  {ERA_TIERS[def.eraTier].shortName} · Forestry · {fp.width}×{fp.height} Yard ({geom.mainWidth}×{geom.mainHeight} Office)
+                </div>
+                <div className="text-[11px] mt-0.5 leading-snug">
+                  <span className={`font-bold ${statusToneClass}`}>{telemetry.statusLabel}</span>
+                  {telemetry.statusDetail ? (
+                    <span className="text-stone-300"> · {telemetry.statusDetail}</span>
+                  ) : null}
+                </div>
               </div>
             </div>
             <button
@@ -184,6 +192,11 @@ export const TreePlantationPanel: React.FC<TreePlantationPanelProps> = ({
               </div>
             </div>
           </div>
+          {modularBonus.activeExtensions > 0 ? (
+            <div className="text-[10px] font-semibold text-cyan-200 bg-[#071920] border border-cyan-800/55 rounded-lg px-2.5 py-1.5">
+              Modular Forestry Bonus ({modularBonus.activeExtensions} Wings): +{Math.round((modularBonus.yieldMult - 1) * 100)}% Yield · +{modularBonus.yardBufferBonus.toLocaleString()} Yard Cap
+            </div>
+          ) : null}
         </section>
 
         {/* 2. Workers and Machinery */}
@@ -396,12 +409,12 @@ export const TreePlantationPanel: React.FC<TreePlantationPanelProps> = ({
                     GameController.dispatch({
                       type: 'SET_PLANTATION_RESERVE',
                       buildingId: b.id,
-                      reservedWoodTarget: Math.max(0, reserveTarget - 5000),
+                      reservedWoodTarget: Math.max(0, reserveTarget - 500),
                     })
                   }
                   className="min-w-[44px] min-h-[44px] px-2 rounded-lg bg-[#12291d] border border-emerald-800/60 text-stone-100 text-[11px] font-bold"
                 >
-                  -5k
+                  -500
                 </button>
                 <button
                   type="button"
@@ -409,47 +422,35 @@ export const TreePlantationPanel: React.FC<TreePlantationPanelProps> = ({
                     GameController.dispatch({
                       type: 'SET_PLANTATION_RESERVE',
                       buildingId: b.id,
-                      reservedWoodTarget: Math.min(yardCapacity, reserveTarget + 5000),
+                      reservedWoodTarget: Math.min(yardCapacity, reserveTarget + 500),
                     })
                   }
                   className="min-w-[44px] min-h-[44px] px-2 rounded-lg bg-[#12291d] border border-emerald-800/60 text-stone-100 text-[11px] font-bold"
                 >
-                  +5k
+                  +500
                 </button>
               </div>
             </div>
           </div>
         </section>
 
-        {/* 5. Resources */}
+        {/* 5. Plantation Care + Utilities & Itemized Running Costs */}
         <section className="bg-[#08150f] border border-emerald-800/55 rounded-xl p-2.5 space-y-1.5">
           <div className="text-[10px] font-semibold uppercase tracking-wider text-emerald-400">
-            Resources
+            Plantation Care
           </div>
 
           <div className="grid grid-cols-2 gap-1.5 text-[11px]">
             <div className="flex items-center justify-between bg-[#05100b] border border-emerald-900/50 rounded-lg px-2 py-1.5">
               <span className="text-stone-400">Irrigation</span>
               <span className={`font-bold ${waterLevelPct >= 50 ? 'text-sky-300' : 'text-amber-300'}`}>
-                {waterLevelPct}% ({waterSatPct}% pipe)
+                {waterLevelPct}%
               </span>
             </div>
             <div className="flex items-center justify-between bg-[#05100b] border border-emerald-900/50 rounded-lg px-2 py-1.5">
               <span className="text-stone-400">Maintenance</span>
               <span className={`font-bold ${maintLevelPct >= 60 ? 'text-emerald-300' : 'text-amber-300'}`}>
                 {maintLevelPct}%
-              </span>
-            </div>
-            <div className="flex items-center justify-between bg-[#05100b] border border-emerald-900/50 rounded-lg px-2 py-1.5">
-              <span className="text-stone-400">Power</span>
-              <span className={`font-bold ${powerSatPct > 0 ? 'text-amber-200' : 'text-rose-300'}`}>
-                {b.powerConnected ? `${powerSatPct}%` : 'Off-Grid'}
-              </span>
-            </div>
-            <div className="flex items-center justify-between bg-[#05100b] border border-emerald-900/50 rounded-lg px-2 py-1.5">
-              <span className="text-stone-400">Gate Road</span>
-              <span className={`font-bold ${roadConnected ? 'text-emerald-300' : 'text-rose-300'}`}>
-                {roadConnected ? 'Connected' : 'Missing'}
               </span>
             </div>
           </div>
@@ -461,122 +462,10 @@ export const TreePlantationPanel: React.FC<TreePlantationPanelProps> = ({
           ) : null}
         </section>
 
-        {/* Operating Settings */}
-        {(() => {
-          const bSettings = b.settings ?? DEFAULT_BUILDING_SETTINGS;
-          return (
-            <section className="p-2.5 rounded-xl bg-[#08150f] border border-emerald-800/60 space-y-2 text-xs">
-              <div className="flex items-center justify-between">
-                <span className="font-bold text-stone-100">Operating Settings</span>
-                <span className="text-[11px] font-semibold text-amber-300">
-                  Target {bSettings.targetOutputPct}%
-                </span>
-              </div>
-              <div className="grid grid-cols-4 gap-1">
-                {(
-                  [
-                    ['standard', 'Standard'],
-                    ['overdrive', 'Overdrive'],
-                    ['eco', 'Eco'],
-                    ['night_shift', 'Night'],
-                  ] as Array<[BuildingOperatingMode, string]>
-                ).map(([mode, label]) => (
-                  <button
-                    key={mode}
-                    type="button"
-                    onClick={() =>
-                      GameController.dispatch({
-                        type: 'SET_BUILDING_SETTINGS',
-                        buildingId: b.id,
-                        settings: { operatingMode: mode },
-                      })
-                    }
-                    className={`min-h-[34px] rounded-lg text-[10px] font-bold border ${
-                      bSettings.operatingMode === mode
-                        ? 'bg-amber-400 border-amber-300 text-stone-950'
-                        : 'bg-[#05100b] border-emerald-900/60 text-stone-300'
-                    }`}
-                  >
-                    {label}
-                  </button>
-                ))}
-              </div>
-              <div className="grid grid-cols-2 gap-1.5">
-                <div className="grid grid-cols-3 gap-1">
-                  {(
-                    [
-                      ['low', 'Low'],
-                      ['normal', 'Norm'],
-                      ['high', 'High'],
-                    ] as Array<[BuildingPriorityLevel, string]>
-                  ).map(([prio, label]) => (
-                    <button
-                      key={prio}
-                      type="button"
-                      onClick={() =>
-                        GameController.dispatch({
-                          type: 'SET_BUILDING_SETTINGS',
-                          buildingId: b.id,
-                          settings: { priority: prio },
-                        })
-                      }
-                      className={`min-h-[32px] rounded-lg text-[10px] font-bold border ${
-                        bSettings.priority === prio
-                          ? 'bg-emerald-500 border-emerald-400 text-stone-950'
-                          : 'bg-[#05100b] border-emerald-900/60 text-stone-300'
-                      }`}
-                    >
-                      {label}
-                    </button>
-                  ))}
-                </div>
-                <div className="grid grid-cols-3 gap-1">
-                  {(
-                    [
-                      ['always', '24/7'],
-                      ['day_only', 'Day'],
-                      ['night_only', 'Night'],
-                    ] as Array<[BuildingScheduleMode, string]>
-                  ).map(([sched, label]) => (
-                    <button
-                      key={sched}
-                      type="button"
-                      onClick={() =>
-                        GameController.dispatch({
-                          type: 'SET_BUILDING_SETTINGS',
-                          buildingId: b.id,
-                          settings: { scheduleMode: sched },
-                        })
-                      }
-                      className={`min-h-[32px] rounded-lg text-[10px] font-bold border ${
-                        bSettings.scheduleMode === sched
-                          ? 'bg-sky-400 border-sky-300 text-stone-950'
-                          : 'bg-[#05100b] border-emerald-900/60 text-stone-300'
-                      }`}
-                    >
-                      {label}
-                    </button>
-                  ))}
-                </div>
-              </div>
-              <input
-                type="range"
-                min={25}
-                max={100}
-                step={5}
-                value={bSettings.targetOutputPct}
-                onChange={(e) =>
-                  GameController.dispatch({
-                    type: 'SET_BUILDING_SETTINGS',
-                    buildingId: b.id,
-                    settings: { targetOutputPct: Number(e.target.value) },
-                  })
-                }
-                className="w-full accent-amber-400"
-              />
-            </section>
-          );
-        })()}
+        <BuildingUtilitiesAndCosts telemetry={telemetry} />
+
+        {/* Unified Operating Settings */}
+        <BuildingOperatingControls building={b} telemetry={telemetry} />
 
         {/* Upgrade Preview */}
         {canUpgrade && preview ? (

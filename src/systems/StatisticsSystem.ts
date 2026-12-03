@@ -495,7 +495,8 @@ export class StatisticsSystem {
           def.professionHint === 'forester' ||
           def.professionHint === 'construction_worker' ||
           def.industryGroup === 'extractive' ||
-          def.industryGroup === 'timber'
+          def.industryGroup === 'timber' ||
+          def.industryGroup === 'forestry'
         ) {
           industryBuckets['Timber, Mining & Construction'] += w;
         } else {

@@ -1184,27 +1184,27 @@ export class WorldScene extends Phaser.Scene {
           gfx.fillPath();
           gfx.strokePath();
 
-          // Subdivision guide lines across 20x50 plantation yard
+          // Subdivision guide lines across 3×5 plantation yard
           gfx.lineStyle(1, col, 0.35);
-          for (let dx = 5; dx < fp.width; dx += 5) {
+          for (let dx = 1; dx < fp.width; dx++) {
             const a = gridToIso(ox + dx, oy, elev);
             const b = gridToIso(ox + dx, oy + fp.height, elev);
             gfx.lineBetween(a.sx, a.sy, b.sx, b.sy);
           }
-          for (let dy = 5; dy < fp.height; dy += 5) {
+          for (let dy = 1; dy < fp.height; dy++) {
             const a = gridToIso(ox, oy + dy, elev);
             const b = gridToIso(ox + fp.width, oy + dy, elev);
             gfx.lineBetween(a.sx, a.sy, b.sx, b.sy);
           }
 
-          // Highlight 10x20 (or 20x10) Main Office Building pad within the 20x50 footprint
+          // Highlight 2×2 Main Office Building pad within the 3×5 footprint
           const mCol = ghostValid === false ? 0xf87171 : 0xfbbf24;
           const mTop = gridToIso(ox, oy, elev);
-          const mRight = gridToIso(ox + geom.mainWidth, oy, elev);
-          const mBottom = gridToIso(ox + geom.mainWidth, oy + geom.mainHeight, elev);
-          const mLeft = gridToIso(ox, oy + geom.mainHeight, elev);
+          const mRight = gridToIso(ox + 1.5, oy, elev);
+          const mBottom = gridToIso(ox + 1.5, oy + 2.0, elev);
+          const mLeft = gridToIso(ox, oy + 2.0, elev);
           gfx.fillStyle(mCol, 0.32);
-          gfx.lineStyle(2.2, mCol, 0.98);
+          gfx.lineStyle(2.0, mCol, 0.98);
           gfx.beginPath();
           gfx.moveTo(mTop.sx, mTop.sy);
           gfx.lineTo(mRight.sx, mRight.sy);
@@ -1216,13 +1216,13 @@ export class WorldScene extends Phaser.Scene {
 
           // Highlight Timber Storage Yard and Entrance Gate inside placement ghost
           const tyA = TreePlantationSystem.uvToDxDy(PLANTATION_ZONES.timberYard.uMin, PLANTATION_ZONES.timberYard.vMin, rot);
-          const tyB = TreePlantationSystem.uvToDxDy(PLANTATION_ZONES.timberYard.uMax + 1, PLANTATION_ZONES.timberYard.vMax + 1, rot);
+          const tyB = TreePlantationSystem.uvToDxDy(PLANTATION_ZONES.timberYard.uMax, PLANTATION_ZONES.timberYard.vMax, rot);
           const yTop = gridToIso(ox + tyA.dx, oy + tyA.dy, elev);
           const yRight = gridToIso(ox + tyB.dx, oy + tyA.dy, elev);
           const yBottom = gridToIso(ox + tyB.dx, oy + tyB.dy, elev);
           const yLeft = gridToIso(ox + tyA.dx, oy + tyB.dy, elev);
           gfx.fillStyle(0xd97706, 0.25);
-          gfx.lineStyle(1.8, 0xf59e0b, 0.9);
+          gfx.lineStyle(1.6, 0xf59e0b, 0.9);
           gfx.beginPath();
           gfx.moveTo(yTop.sx, yTop.sy);
           gfx.lineTo(yRight.sx, yRight.sy);
@@ -1233,10 +1233,10 @@ export class WorldScene extends Phaser.Scene {
           gfx.strokePath();
 
           const gA = TreePlantationSystem.uvToDxDy(PLANTATION_ZONES.gate.uMin, 0, rot);
-          const gB = TreePlantationSystem.uvToDxDy(PLANTATION_ZONES.gate.uMax + 1, 0, rot);
+          const gB = TreePlantationSystem.uvToDxDy(PLANTATION_ZONES.gate.uMax, 0, rot);
           const gpA = gridToIso(ox + gA.dx, oy + gA.dy, elev);
           const gpB = gridToIso(ox + gB.dx, oy + gB.dy, elev);
-          gfx.lineStyle(4, 0x38bdf8, 0.95);
+          gfx.lineStyle(3.5, 0x38bdf8, 0.95);
           gfx.lineBetween(gpA.sx, gpA.sy, gpB.sx, gpB.sy);
         } else if (def.role === 'trade_hub') {
           const elev = this.getTileElev(this.ghostCoord.gx, this.ghostCoord.gy);
@@ -1261,23 +1261,23 @@ export class WorldScene extends Phaser.Scene {
           gfx.fillPath();
           gfx.strokePath();
 
-          // Storage bay dividers every 3 tiles along the 3x18 temporary storage zone
+          // Storage bay dividers along the 3×3 export staging yard
           gfx.lineStyle(1, col, 0.45);
           if (rot === 0) {
-            for (let dy = 2; dy <= fp.height; dy += 3) {
+            for (let dy = 2; dy <= fp.height; dy += 1) {
               const a = gridToIso(ox, oy + dy, elev);
               const b = gridToIso(ox + fp.width, oy + dy, elev);
               gfx.lineBetween(a.sx, a.sy, b.sx, b.sy);
             }
           } else {
-            for (let dx = 2; dx <= fp.width; dx += 3) {
+            for (let dx = 2; dx <= fp.width; dx += 1) {
               const a = gridToIso(ox + dx, oy, elev);
               const b = gridToIso(ox + dx, oy + fp.height, elev);
               gfx.lineBetween(a.sx, a.sy, b.sx, b.sy);
             }
           }
 
-          // Highlight 3x2 (or 2x3) Main Trade House building inside the 3x20 footprint
+          // Highlight 3×2 (or 2×3) Main Trade House building inside the 3×5 footprint
           const mCol = ghostValid === false ? 0xf87171 : 0xfbbf24;
           const mTop = gridToIso(ox, oy, elev);
           const mRight = gridToIso(ox + mainW, oy, elev);
@@ -1977,32 +1977,28 @@ export class WorldScene extends Phaser.Scene {
           continue;
         }
 
-        // Single Temporary Timber Storage Yard dynamic log piles (up to 8 visible stacks)
+        // Single Temporary Timber Storage Yard dynamic log piles inside 3×5 compound
         const yardSlots = [
-          { u: 13.2, v: 3.3 },
-          { u: 16.4, v: 3.3 },
-          { u: 13.2, v: 5.4 },
-          { u: 16.4, v: 5.4 },
-          { u: 13.2, v: 7.5 },
-          { u: 16.4, v: 7.5 },
-          { u: 13.2, v: 9.4 },
-          { u: 16.4, v: 9.4 },
+          { u: 2.15, v: 0.42 },
+          { u: 2.62, v: 0.42 },
+          { u: 2.15, v: 0.95 },
+          { u: 2.62, v: 0.95 },
         ];
         const fillRatio = ps.timberYardStored / Math.max(1, ps.timberYardCapacity);
         const visiblePiles =
           ps.timberYardStored > 0.2
-            ? Math.max(1, Math.min(yardSlots.length, Math.ceil(Math.max(fillRatio, ps.timberYardStored / 2000) * yardSlots.length)))
+            ? Math.max(1, Math.min(yardSlots.length, Math.ceil(Math.max(fillRatio, ps.timberYardStored / 800) * yardSlots.length)))
             : 0;
         for (let s = 0; s < visiblePiles && lpIdx < this.plantationLogPileSprites.length; s++) {
           const slotUV = yardSlots[s];
           const gPos = TreePlantationSystem.uvToGrid(b, slotUV.u, slotUV.v);
-          const elev = this.getTileElev(Math.round(gPos.gx), Math.round(gPos.gy));
+          const elev = this.getTileElev(Math.floor(gPos.gx), Math.floor(gPos.gy));
           const iso = gridToIso(gPos.gx, gPos.gy, elev);
-          const pileTier = fillRatio > 0.55 || ps.timberYardStored >= 15000 ? 3 : fillRatio > 0.2 || ps.timberYardStored >= 2000 ? 2 : 1;
+          const pileTier = fillRatio > 0.55 || ps.timberYardStored >= 3000 ? 3 : fillRatio > 0.2 || ps.timberYardStored >= 600 ? 2 : 1;
           this.plantationLogPileSprites[lpIdx++]
             .setFrame(`plantation_log_pile_${pileTier}`)
-            .setPosition(iso.sx, iso.sy + 18)
-            .setScale(0.88)
+            .setPosition(iso.sx, iso.sy + 14)
+            .setScale(0.42)
             .setDepth((gPos.gx + gPos.gy) * 100 + elev * 2 + 18)
             .setVisible(true);
         }
@@ -2011,21 +2007,21 @@ export class WorldScene extends Phaser.Scene {
         if ((ps.collectedLogsBuffer ?? 0) > 0.2 && lpIdx < this.plantationLogPileSprites.length) {
           const colPos = TreePlantationSystem.uvToGrid(
             b,
-            PLANTATION_ZONES.collectionPadUV.ux + 0.7,
+            PLANTATION_ZONES.collectionPadUV.ux + 0.14,
             PLANTATION_ZONES.collectionPadUV.vy
           );
-          const colElev = this.getTileElev(Math.round(colPos.gx), Math.round(colPos.gy));
+          const colElev = this.getTileElev(Math.floor(colPos.gx), Math.floor(colPos.gy));
           const colIso = gridToIso(colPos.gx, colPos.gy, colElev);
-          const colTier = ps.collectedLogsBuffer > 80 ? 3 : ps.collectedLogsBuffer > 25 ? 2 : 1;
+          const colTier = ps.collectedLogsBuffer > 60 ? 3 : ps.collectedLogsBuffer > 20 ? 2 : 1;
           this.plantationLogPileSprites[lpIdx++]
             .setFrame(`plantation_log_pile_${colTier}`)
-            .setPosition(colIso.sx, colIso.sy + 18)
-            .setScale(0.76)
+            .setPosition(colIso.sx, colIso.sy + 14)
+            .setScale(0.38)
             .setDepth((colPos.gx + colPos.gy) * 100 + colElev * 2 + 18)
             .setVisible(true);
         }
 
-        // 4-stage organised plantation row trees
+        // 4-stage organised plantation row trees (36 sub-tile trees)
         const offsets = TreePlantationSystem.getSlotOffsets(rot);
         for (let i = 0; i < offsets.length && ptIdx < this.plantationTreeSprites.length; i++) {
           const stage = ps.stages[i];
@@ -2035,7 +2031,7 @@ export class WorldScene extends Phaser.Scene {
           const ty = b.gy + off.dy;
           if (tx < bounds.minGx || tx > bounds.maxGx || ty < bounds.minGy || ty > bounds.maxGy) continue;
 
-          const tElev = this.getTileElev(tx, ty);
+          const tElev = this.getTileElev(Math.floor(tx), Math.floor(ty));
           const iso = gridToIso(tx, ty, tElev);
           if (iso.sx < fMinX || iso.sx > fMaxX || iso.sy < fMinY || iso.sy > fMaxY) continue;
 
@@ -2060,7 +2056,8 @@ export class WorldScene extends Phaser.Scene {
           this.plantationTreeCoords[ptIdx] = { gx: tx, gy: ty };
           ptIdx++;
           pt.setFrame(frame)
-            .setPosition(iso.sx, iso.sy + 24)
+            .setPosition(iso.sx, iso.sy + 16)
+            .setScale(stage === 1 ? 0.42 : 0.36)
             .setDepth((tx + ty) * 100 + tElev * 2 + 15)
             .setAlpha(b.enabled ? 1 : 0.78)
             .setVisible(true);
@@ -2198,22 +2195,21 @@ export class WorldScene extends Phaser.Scene {
         }
         const elev = this.getTileElev(b.gx, b.gy);
 
-        // 1. Compound turf / prepared soil floor
-        fillIsoUVRect(baseGfx, b, rot, elev, 0, 0, 20, 50, 0x1e3a24, 0.42);
+        // 1. Compound turf / prepared soil floor (3×5 footprint)
+        fillIsoUVRect(baseGfx, b, rot, elev, 0, 0, 3, 5, 0x1e3a24, 0.44);
 
-        // 2. Main 10×20 Office concrete pad
-        fillIsoUVRect(baseGfx, b, rot, elev, 0, 0, 10, 20, 0x475569, 0.72, 0x94a3b8, 0.85, 1.5);
+        // 2. Main 2×2 Office concrete pad
+        fillIsoUVRect(baseGfx, b, rot, elev, 0, 0, 1.48, 1.95, 0x475569, 0.72, 0x94a3b8, 0.85, 1.2);
 
         // 3. Central North-South Haul Avenue & Entrance apron
-        fillIsoUVRect(baseGfx, b, rot, elev, 9.2, 0.2, 10.9, 49, 0x334155, 0.82);
-        fillIsoUVRect(baseGfx, b, rot, elev, 10.5, 0.2, 15.0, 2.0, 0x334155, 0.85);
+        fillIsoUVRect(baseGfx, b, rot, elev, 1.38, 0.05, 1.62, 4.9, 0x334155, 0.82);
+        fillIsoUVRect(baseGfx, b, rot, elev, 1.45, 0.05, 2.0, 0.32, 0x334155, 0.85);
         // Cross service corridor between admin/yard and plantation rows
-        fillIsoUVRect(baseGfx, b, rot, elev, 10.0, 18.0, 19.2, 19.6, 0x334155, 0.78);
-        fillIsoUVRect(baseGfx, b, rot, elev, 0.8, 32.0, 19.2, 33.8, 0x334155, 0.72);
+        fillIsoUVRect(baseGfx, b, rot, elev, 1.45, 2.02, 2.9, 2.15, 0x334155, 0.78);
 
-        // Service aisles between double tree rows
+        // Service aisles between organised sub-rows
         for (const av of PLANTATION_AISLE_ROWS) {
-          fillIsoUVRect(baseGfx, b, rot, elev, 0.8, av, 19.2, av + 0.9, 0x3f2e21, 0.48);
+          fillIsoUVRect(baseGfx, b, rot, elev, 0.14, av - 0.05, 2.86, av + 0.05, 0x3f2e21, 0.48);
         }
 
         // 4. Single Designated Temporary Timber Storage Yard pad (yellow hazard border)
@@ -2224,13 +2220,13 @@ export class WorldScene extends Phaser.Scene {
           elev,
           PLANTATION_ZONES.timberYard.uMin,
           PLANTATION_ZONES.timberYard.vMin,
-          PLANTATION_ZONES.timberYard.uMax + 1,
-          PLANTATION_ZONES.timberYard.vMax + 1,
+          PLANTATION_ZONES.timberYard.uMax,
+          PLANTATION_ZONES.timberYard.vMax,
           0x451a03,
-          0.62,
+          0.64,
           0xf59e0b,
           0.92,
-          2.0
+          1.4
         );
 
         // 5. Nursery Seedling Prep & Harvester Staging Pads
@@ -2241,13 +2237,13 @@ export class WorldScene extends Phaser.Scene {
           elev,
           PLANTATION_ZONES.nurseryArea.uMin,
           PLANTATION_ZONES.nurseryArea.vMin,
-          PLANTATION_ZONES.nurseryArea.uMax + 1,
-          PLANTATION_ZONES.nurseryArea.vMax + 1,
+          PLANTATION_ZONES.nurseryArea.uMax,
+          PLANTATION_ZONES.nurseryArea.vMax,
           0x14532d,
           0.65,
           0x4ade80,
           0.8,
-          1.4
+          1.1
         );
         fillIsoUVRect(
           baseGfx,
@@ -2256,34 +2252,31 @@ export class WorldScene extends Phaser.Scene {
           elev,
           PLANTATION_ZONES.harvesterStaging.uMin,
           PLANTATION_ZONES.harvesterStaging.vMin,
-          PLANTATION_ZONES.harvesterStaging.uMax + 1,
-          PLANTATION_ZONES.harvesterStaging.vMax + 1,
+          PLANTATION_ZONES.harvesterStaging.uMax,
+          PLANTATION_ZONES.harvesterStaging.vMax,
           0x1e293b,
           0.72,
           0xfacc15,
           0.75,
-          1.4
+          1.1
         );
 
-        // 6. 4-Sided Perimeter Boundary Walls + Main Vehicle Entrance Gate (u=11..15, v=0)
-        // North wall (split around the gate opening)
-        drawWallSegment(baseGfx, b, rot, elev, 0, 0, 11, 0, 14, 0x334155, 0x94a3b8);
-        drawWallSegment(baseGfx, b, rot, elev, 15, 0, 20, 0, 14, 0x334155, 0x94a3b8);
-        // Gate pillars & yellow overhead portal bar
-        const g1 = TreePlantationSystem.uvToDxDy(11, 0, rot);
-        const g2 = TreePlantationSystem.uvToDxDy(15, 0, rot);
+        // 6. 4-Sided Perimeter Boundary Walls + Main Vehicle Entrance Gate (u=1.48..1.88, v=0)
+        drawWallSegment(baseGfx, b, rot, elev, 0, 0, 1.48, 0, 7, 0x334155, 0x94a3b8);
+        drawWallSegment(baseGfx, b, rot, elev, 1.88, 0, 3, 0, 7, 0x334155, 0x94a3b8);
+        const g1 = TreePlantationSystem.uvToDxDy(1.48, 0, rot);
+        const g2 = TreePlantationSystem.uvToDxDy(1.88, 0, rot);
         const gp1 = gridToIso(b.gx + g1.dx, b.gy + g1.dy, elev);
         const gp2 = gridToIso(b.gx + g2.dx, b.gy + g2.dy, elev);
-        baseGfx.lineStyle(3.2, 0xfacc15, 0.95);
-        baseGfx.lineBetween(gp1.sx, gp1.sy - 20, gp2.sx, gp2.sy - 20);
-        baseGfx.lineBetween(gp1.sx, gp1.sy, gp1.sx, gp1.sy - 20);
-        baseGfx.lineBetween(gp2.sx, gp2.sy, gp2.sx, gp2.sy - 20);
+        baseGfx.lineStyle(2.2, 0xfacc15, 0.95);
+        baseGfx.lineBetween(gp1.sx, gp1.sy - 10, gp2.sx, gp2.sy - 10);
+        baseGfx.lineBetween(gp1.sx, gp1.sy, gp1.sx, gp1.sy - 10);
+        baseGfx.lineBetween(gp2.sx, gp2.sy, gp2.sx, gp2.sy - 10);
 
-        // West back wall
-        drawWallSegment(baseGfx, b, rot, elev, 0, 0, 0, 50, 14, 0x3f4e63, 0x94a3b8);
-        // East & South front walls (rendered in front layer for clean isometric occlusion)
-        drawWallSegment(frontGfx, b, rot, elev, 20, 0, 20, 50, 12, 0x334155, 0xcbd5e1);
-        drawWallSegment(frontGfx, b, rot, elev, 0, 50, 20, 50, 12, 0x1e293b, 0xcbd5e1);
+        // West back wall & East/South front walls around 3×5 perimeter
+        drawWallSegment(baseGfx, b, rot, elev, 0, 0, 0, 5, 7, 0x3f4e63, 0x94a3b8);
+        drawWallSegment(frontGfx, b, rot, elev, 3, 0, 3, 5, 6, 0x334155, 0xcbd5e1);
+        drawWallSegment(frontGfx, b, rot, elev, 0, 5, 3, 5, 6, 0x1e293b, 0xcbd5e1);
       }
     }
 
@@ -2704,12 +2697,13 @@ export class WorldScene extends Phaser.Scene {
       for (const fl of ps.felledLogs ?? []) {
         if (flIdx >= this.plantationFelledLogSprites.length) break;
         const gPos = TreePlantationSystem.uvToGrid(b, fl.ux, fl.vy);
-        const tileGx = Math.round(gPos.gx);
-        const tileGy = Math.round(gPos.gy);
+        const tileGx = Math.floor(gPos.gx);
+        const tileGy = Math.floor(gPos.gy);
         const elev = this.getTileElev(tileGx, tileGy);
         const { sx, sy } = gridToIso(gPos.gx, gPos.gy, elev);
         this.plantationFelledLogSprites[flIdx++]
-          .setPosition(sx, sy + 18)
+          .setPosition(sx, sy + 14)
+          .setScale(0.42)
           .setDepth((tileGx + tileGy) * 100 + elev * 2 + 14)
           .setVisible(true);
       }
@@ -2718,11 +2712,11 @@ export class WorldScene extends Phaser.Scene {
       for (const h of ps.harvesters ?? []) {
         if (hIdx >= this.plantationHarvesterSprites.length) break;
         const gPos = TreePlantationSystem.uvToGrid(b, h.ux, h.vy);
-        const tileGx = Math.round(gPos.gx);
-        const tileGy = Math.round(gPos.gy);
+        const tileGx = Math.floor(gPos.gx);
+        const tileGy = Math.floor(gPos.gy);
         const elev = this.getTileElev(tileGx, tileGy);
         const { sx, sy } = gridToIso(gPos.gx, gPos.gy, elev);
-        const vibe = h.state === 'cutting' ? Math.sin(this.animClockSec * 28 + h.id) * 1.1 : 0;
+        const vibe = h.state === 'cutting' ? Math.sin(this.animClockSec * 28 + h.id) * 0.6 : 0;
         const frame =
           h.state === 'cutting'
             ? 'harv_forestry_cut'
@@ -2732,21 +2726,22 @@ export class WorldScene extends Phaser.Scene {
 
         this.plantationHarvesterSprites[hIdx++]
           .setFrame(frame)
-          .setPosition(sx + vibe, sy + 18)
+          .setPosition(sx + vibe, sy + 14)
+          .setScale(0.48)
           .setFlipX(h.facing < 0)
           .setDepth((tileGx + tileGy) * 100 + elev * 2 + 27)
           .setVisible(true);
 
         if (h.state === 'cutting' && h.targetSlot !== null) {
           const slotCoords = TreePlantationSystem.getSlotCoords(b, h.targetSlot);
-          const tElev = this.getTileElev(slotCoords.gx, slotCoords.gy);
+          const tElev = this.getTileElev(Math.floor(slotCoords.gx), Math.floor(slotCoords.gy));
           const tIso = gridToIso(slotCoords.gx, slotCoords.gy, tElev);
           const ratio = Math.max(0, Math.min(1, h.cutElapsed / Math.max(0.1, h.cutDuration)));
           // Live cutting progress bar over the mature tree being harvested
           gfx.fillStyle(0x020617, 0.85);
-          gfx.fillRect(tIso.sx - 13, tIso.sy - 30, 26, 5);
+          gfx.fillRect(tIso.sx - 8, tIso.sy - 14, 16, 4);
           gfx.fillStyle(0xfacc15, 0.98);
-          gfx.fillRect(tIso.sx - 12, tIso.sy - 29, Math.round(24 * ratio), 3);
+          gfx.fillRect(tIso.sx - 7, tIso.sy - 13, Math.round(14 * ratio), 2);
         }
       }
 
@@ -2754,8 +2749,8 @@ export class WorldScene extends Phaser.Scene {
       for (const ex of ps.excavators ?? []) {
         if (exIdx >= this.plantationExcavatorSprites.length) break;
         const gPos = TreePlantationSystem.uvToGrid(b, ex.ux, ex.vy);
-        const tileGx = Math.round(gPos.gx);
-        const tileGy = Math.round(gPos.gy);
+        const tileGx = Math.floor(gPos.gx);
+        const tileGy = Math.floor(gPos.gy);
         const elev = this.getTileElev(tileGx, tileGy);
         const { sx, sy } = gridToIso(gPos.gx, gPos.gy, elev);
         const exFrame =
@@ -2767,7 +2762,8 @@ export class WorldScene extends Phaser.Scene {
 
         this.plantationExcavatorSprites[exIdx++]
           .setFrame(exFrame)
-          .setPosition(sx, sy + 18)
+          .setPosition(sx, sy + 14)
+          .setScale(0.46)
           .setFlipX(ex.facing < 0)
           .setDepth((tileGx + tileGy) * 100 + elev * 2 + 28)
           .setVisible(true);
@@ -2775,9 +2771,9 @@ export class WorldScene extends Phaser.Scene {
         if (ex.state === 'picking_logs' || ex.state === 'loading_truck') {
           const ratio = Math.max(0, Math.min(1, ex.cycleElapsed / Math.max(0.1, ex.cycleDuration)));
           gfx.fillStyle(0x020617, 0.85);
-          gfx.fillRect(sx - 11, sy - 14, 22, 4);
+          gfx.fillRect(sx - 8, sy - 6, 16, 3);
           gfx.fillStyle(0xf97316, 0.98);
-          gfx.fillRect(sx - 10, sy - 13, Math.round(20 * ratio), 2);
+          gfx.fillRect(sx - 7, sy - 5, Math.round(14 * ratio), 2);
         }
       }
 
@@ -2785,15 +2781,16 @@ export class WorldScene extends Phaser.Scene {
       for (const tr of ps.transportTrucks ?? []) {
         if (trIdx >= this.plantationTruckSprites.length) break;
         const gPos = TreePlantationSystem.uvToGrid(b, tr.ux, tr.vy);
-        const tileGx = Math.round(gPos.gx);
-        const tileGy = Math.round(gPos.gy);
+        const tileGx = Math.floor(gPos.gx);
+        const tileGy = Math.floor(gPos.gy);
         const elev = this.getTileElev(tileGx, tileGy);
         const { sx, sy } = gridToIso(gPos.gx, gPos.gy, elev);
         const trFrame = tr.carryingWood > 0.5 ? 'truck_plantation_loaded' : 'truck_plantation_empty';
 
         this.plantationTruckSprites[trIdx++]
           .setFrame(trFrame)
-          .setPosition(sx, sy + 18)
+          .setPosition(sx, sy + 14)
+          .setScale(0.48)
           .setFlipX(tr.facing < 0)
           .setDepth((tileGx + tileGy) * 100 + elev * 2 + 27)
           .setVisible(true);
@@ -2802,12 +2799,12 @@ export class WorldScene extends Phaser.Scene {
       for (const w of ps.workers ?? []) {
         if (wIdx >= this.plantationWorkerSprites.length) break;
         const gPos = TreePlantationSystem.uvToGrid(b, w.ux, w.vy);
-        const tileGx = Math.round(gPos.gx);
-        const tileGy = Math.round(gPos.gy);
+        const tileGx = Math.floor(gPos.gx);
+        const tileGy = Math.floor(gPos.gy);
         const elev = this.getTileElev(tileGx, tileGy);
         const { sx, sy } = gridToIso(gPos.gx, gPos.gy, elev);
         const isStill = w.task === 'working' || w.task === 'watering' || w.task === 'planting';
-        const bob = isStill ? 0 : Math.abs(Math.sin(w.stridePhase)) * 1.1;
+        const bob = isStill ? 0 : Math.abs(Math.sin(w.stridePhase)) * 0.7;
         const strideIdx = Math.floor(w.stridePhase) % 2;
 
         const baseRole =
@@ -2824,7 +2821,8 @@ export class WorldScene extends Phaser.Scene {
 
         this.plantationWorkerSprites[wIdx]
           .setFrame(frame)
-          .setPosition(sx, sy + 18 - bob)
+          .setPosition(sx, sy + 14 - bob)
+          .setScale(0.62)
           .setFlipX(w.facing < 0)
           .setDepth(depth)
           .setVisible(true);

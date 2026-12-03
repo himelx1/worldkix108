@@ -140,7 +140,7 @@ export const EconomySheet: React.FC<{ snap: GameSnapshot }> = ({ snap }) => {
                   </div>
                 </>
               ) : (
-                'International FX exports, imports, retention targets & one-way temporary yard (3×20).'
+                'International FX exports, imports, retention targets & one-way temporary yard (3×5).'
               )}
             </div>
             <button

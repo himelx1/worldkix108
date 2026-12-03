@@ -4,6 +4,8 @@ import { BUILDABLE_ROADS, RoadDef, RoadType } from '../data/roads.data';
 import { DepositType, FeatureType } from '../data/trees.data';
 import { BiomeId } from '../core/GameState';
 import { TILE_HEIGHT, TILE_WIDTH } from '../core/IsoMath';
+import { getBuildingUiProfile } from '../systems/BuildingCapabilities';
+import { renderArchetypeBuilding } from './BuildingSpriteRenderer';
 
 export const ATLAS_KEY = 'kukus-atlas';
 export const BUILDING_ATLAS_PREFIX = 'kukus-buildings-';
@@ -446,12 +448,9 @@ export function generateWorldAtlas(scene: Phaser.Scene): void {
 }
 
 function getBuildingDrawScale(def: BuildingDef): number {
-  const maxSpan = Math.max(def.width, def.height);
-  if (def.isAutomatedTreePlantation || def.role === 'trade_hub' || maxSpan >= 8) {
-    return 0.4;
-  }
-  if (maxSpan >= 4) {
-    return 0.55;
+  const area = def.width * def.height;
+  if (area >= 12) {
+    return 0.82;
   }
   return 1.0;
 }
@@ -459,8 +458,8 @@ function getBuildingDrawScale(def: BuildingDef): number {
 function getEffectiveRenderDef(def: BuildingDef, rot: 0 | 1): { effDef: BuildingDef; renderW: number; renderH: number } {
   const effW = rot === 1 ? def.height : def.width;
   const effH = rot === 1 ? def.width : def.height;
-  const renderW = def.isAutomatedTreePlantation ? (rot === 1 ? 20 : 10) : effW;
-  const renderH = def.isAutomatedTreePlantation ? (rot === 1 ? 10 : 20) : effH;
+  const renderW = def.isAutomatedTreePlantation ? 2 : effW;
+  const renderH = def.isAutomatedTreePlantation ? 2 : effH;
   const effDef: BuildingDef =
     renderW !== def.width || renderH !== def.height
       ? { ...def, width: renderW, height: renderH }
@@ -480,10 +479,12 @@ function computeBuildingFrameMetrics(
     def.visualStyle === 'condo_tower' ||
     def.visualStyle === 'arcology' ||
     def.visualStyle === 'corporate' ||
+    def.visualStyle === 'nuclear_plant' ||
+    def.visualStyle === 'monument' ||
     Boolean(def.corporateSector);
-  const extraTierHeight = (tier - 1) * 14 + (isTall ? 44 : 0);
-  const frameW = Math.max(76, span * 32 + asymPad + 16);
-  const frameH = Math.max(94, span * 16 + 72 + extraTierHeight);
+  const extraTierHeight = (tier - 1) * 14 + (isTall ? 48 : 0);
+  const frameW = Math.max(78, span * 32 + asymPad + 16);
+  const frameH = Math.max(106, span * 16 + 88 + extraTierHeight);
   return { frameW, frameH };
 }
 
@@ -508,8 +509,14 @@ function bakeSingleBuildingVariant(
   let page = largeAtlasPages[largeAtlasPages.length - 1];
   if (!page || page.curY + slotH + 4 > 2046) {
     if (largeAtlasPages.length >= 6) {
-      // Recycle oldest page if many huge structures exist
+      // Recycle oldest page and evict stale frame references cleanly
       const recycled = largeAtlasPages.shift()!;
+      for (const [k, v] of buildingSpriteLookup.entries()) {
+        if (v.textureKey === recycled.textureKey) {
+          buildingSpriteLookup.delete(k);
+          buildingFrameScaleLookup.delete(v.frame);
+        }
+      }
       recycled.ctx.clearRect(0, 0, 2048, 2048);
       recycled.curX = 2;
       recycled.curY = 2;
@@ -621,8 +628,13 @@ function generateBuildingAtlases(scene: Phaser.Scene): void {
   };
 
   for (const def of BUILDING_LIST) {
-    // Eagerly bake compact buildings (<4x4); defer >=4x4 footprints to lazy scaled baking on first demand
-    if (def.width >= 4 || def.height >= 4 || def.isAutomatedTreePlantation || def.role === 'trade_hub') {
+    // Eagerly bake Era I-II compact buildings (<3x3); defer Era III-VI and >=3x3 to lazy baking
+    if (
+      def.eraTier >= 3 ||
+      def.width * def.height >= 9 ||
+      def.isAutomatedTreePlantation ||
+      def.role === 'trade_hub'
+    ) {
       continue;
     }
     const rotations: Array<0 | 1> =
@@ -1692,6 +1704,11 @@ function drawBuildingSprite(
   const cx = (pTop.x + pBottom.x) * 0.5;
   const cy = (pTop.y + pBottom.y) * 0.5;
 
+  const profile = getBuildingUiProfile(def);
+  if (renderArchetypeBuilding(ctx, profile.visualArchetype, pTop, pRight, pBottom, pLeft, cx, cy, def, tier)) {
+    return;
+  }
+
   const vs = def.visualStyle;
 
   if (
@@ -2313,75 +2330,67 @@ function drawPlantationFactoryHall(
     y: cy + (pt.y - cy) * s - lift,
   });
 
-  // Concrete foundation plinth for the 10×20 Main Office & Operations HQ
-  drawIsoPlinth(ctx, pTop, pRight, pBottom, pLeft, 6, '#94a3b8', '#475569');
+  // Concrete foundation plinth for the Main Office & Operations HQ inside 3×5 compound
+  drawIsoPlinth(ctx, pTop, pRight, pBottom, pLeft, 4, '#94a3b8', '#475569');
 
-  const bTop = shrink(pTop, 0.84, 6);
-  const bRight = shrink(pRight, 0.84, 6);
-  const bBottom = shrink(pBottom, 0.84, 6);
-  const bLeft = shrink(pLeft, 0.84, 6);
-  const hallH = 42 + (tier - 1) * 10;
+  const bTop = shrink(pTop, 0.82, 4);
+  const bRight = shrink(pRight, 0.82, 4);
+  const bBottom = shrink(pBottom, 0.82, 4);
+  const bLeft = shrink(pLeft, 0.82, 4);
+  const hallH = 22 + (tier - 1) * 5;
 
   // Main administrative & operations office block
   drawLitIsoWalls(ctx, bTop, bRight, bBottom, bLeft, hallH, def.wallColor);
   drawWallFacadeDetails(ctx, bLeft, bBottom, bRight, hallH, def, tier);
   drawFlatTerraceRoof(ctx, bTop, bRight, bBottom, bLeft, hallH, def, tier);
 
-  // Upper executive glass control wing (towards north-east / top-right)
-  const ctrlCenter = lerp(bTop, bBottom, 0.28);
-  const ctrlW = 68;
-  const ctrlD = 32;
+  // Upper executive glass control wing
+  const ctrlCenter = lerp(bTop, bBottom, 0.3);
+  const ctrlW = 26;
+  const ctrlD = 12;
   ctx.fillStyle = '#0f172a';
   ctx.strokeStyle = '#38bdf8';
-  ctx.lineWidth = 2;
+  ctx.lineWidth = 1.4;
   ctx.beginPath();
-  ctx.moveTo(ctrlCenter.x, ctrlCenter.y - hallH - 20);
-  ctx.lineTo(ctrlCenter.x + ctrlW * 0.5, ctrlCenter.y - hallH - 4);
-  ctx.lineTo(ctrlCenter.x, ctrlCenter.y - hallH + 12);
-  ctx.lineTo(ctrlCenter.x - ctrlW * 0.5, ctrlCenter.y - hallH - 4);
+  ctx.moveTo(ctrlCenter.x, ctrlCenter.y - hallH - 9);
+  ctx.lineTo(ctrlCenter.x + ctrlW * 0.5, ctrlCenter.y - hallH - 2);
+  ctx.lineTo(ctrlCenter.x, ctrlCenter.y - hallH + 5);
+  ctx.lineTo(ctrlCenter.x - ctrlW * 0.5, ctrlCenter.y - hallH - 2);
   ctx.closePath();
   ctx.fill();
   ctx.stroke();
 
-  // Glass ribbon windows on control tower
   ctx.fillStyle = '#38bdf8';
-  ctx.fillRect(ctrlCenter.x - ctrlW * 0.32, ctrlCenter.y - hallH - 8, ctrlW * 0.64, 6);
+  ctx.fillRect(ctrlCenter.x - ctrlW * 0.3, ctrlCenter.y - hallH - 4, ctrlW * 0.6, 3);
 
-  // Twin indoor seedling nursery greenhouses on roof deck
-  const nurA = lerp(bTop, bBottom, 0.56);
-  const nurB = lerp(bTop, bBottom, 0.78);
-  for (const pt of [nurA, nurB]) {
-    ctx.fillStyle = 'rgba(20, 83, 45, 0.9)';
-    ctx.strokeStyle = '#86efac';
-    ctx.lineWidth = 2.2;
-    ctx.beginPath();
-    ctx.ellipse(pt.x, pt.y - hallH - 2, ctrlD, 15, 0, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.stroke();
-    ctx.fillStyle = 'rgba(187, 247, 208, 0.45)';
-    ctx.beginPath();
-    ctx.ellipse(pt.x - 4, pt.y - hallH - 5, ctrlD * 0.65, 8, 0, 0, Math.PI * 2);
-    ctx.fill();
-  }
+  // Indoor seedling nursery dome on roof deck
+  const nurA = lerp(bTop, bBottom, 0.66);
+  ctx.fillStyle = 'rgba(20, 83, 45, 0.9)';
+  ctx.strokeStyle = '#86efac';
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.ellipse(nurA.x, nurA.y - hallH - 1, ctrlD, 6, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
 
-  // Main Office Entrance Canopy & Glass Lobby facing internal avenue (right/east facade)
-  const lobbyPt = lerp(bRight, bBottom, 0.35);
+  // Main Office Entrance Canopy facing internal avenue
+  const lobbyPt = lerp(bRight, bBottom, 0.4);
   ctx.fillStyle = '#0284c7';
-  ctx.fillRect(lobbyPt.x - 16, lobbyPt.y - 22, 32, 22);
+  ctx.fillRect(lobbyPt.x - 8, lobbyPt.y - 12, 16, 12);
   ctx.fillStyle = '#bae6fd';
-  ctx.fillRect(lobbyPt.x - 12, lobbyPt.y - 18, 24, 15);
+  ctx.fillRect(lobbyPt.x - 6, lobbyPt.y - 10, 12, 8);
   ctx.fillStyle = '#facc15';
-  ctx.fillRect(lobbyPt.x - 18, lobbyPt.y - 25, 36, 4);
+  ctx.fillRect(lobbyPt.x - 9, lobbyPt.y - 14, 18, 2.5);
 
-  // Maintenance & dispatch vehicle bays facing south plantation rows
-  for (let i = 1; i <= 4; i++) {
-    const t = i / 5;
+  // Dispatch bays facing plantation rows
+  for (let i = 1; i <= 2; i++) {
+    const t = i / 3;
     const bx = bLeft.x + (bBottom.x - bLeft.x) * t;
     const by = bLeft.y + (bBottom.y - bLeft.y) * t;
     ctx.fillStyle = '#0f172a';
-    ctx.fillRect(bx - 8, by - 16, 16, 16);
+    ctx.fillRect(bx - 5, by - 10, 10, 10);
     ctx.fillStyle = '#65a30d';
-    ctx.fillRect(bx - 8, by - 18, 16, 3);
+    ctx.fillRect(bx - 5, by - 11.5, 10, 2);
   }
 
   // Elevated water tank on office roof for plantation drip irrigation
@@ -3127,22 +3136,22 @@ function drawTradeHouse(
     y: pTop.y + (pRight.y - pTop.y) * u + (pLeft.y - pTop.y) * v - z,
   });
 
-  // Rot 0 => width=3, height=20 (main building occupies v in [0, 0.10], storage yard v in [0.10, 1.0])
-  // Rot 1 => width=20, height=3 (main building occupies u in [0, 0.10], storage yard u in [0.10, 1.0])
+  // Rot 0 => width=3, height=5 (main building occupies v in [0, 0.36], storage yard v in [0.36, 1.0])
+  // Rot 1 => width=5, height=3 (main building occupies u in [0, 0.36], storage yard u in [0.36, 1.0])
   const alongV = def.height >= def.width;
   const ptAlong = (longT: number, shortT: number, z = 0) =>
     alongV ? isoPt(shortT, longT, z) : isoPt(longT, shortT, z);
 
-  // Unified concrete port apron over entire 3x20 compound
+  // Unified concrete port apron over 3×5 Trade Exchange compound
   const lift = 4;
   drawIsoPlinth(ctx, pTop, pRight, pBottom, pLeft, lift + 2, '#334155', '#1e293b');
 
-  // Connecting spine rail / freight apron lines spanning full compound length
+  // Connecting spine freight apron lines
   for (const trackShort of [0.22, 0.78]) {
-    const a = ptAlong(0.06, trackShort, lift + 2);
+    const a = ptAlong(0.18, trackShort, lift + 2);
     const b = ptAlong(0.97, trackShort, lift + 2);
     ctx.strokeStyle = '#94a3b8';
-    ctx.lineWidth = 1.6;
+    ctx.lineWidth = 1.4;
     ctx.beginPath();
     ctx.moveTo(a.x, a.y);
     ctx.lineTo(b.x, b.y);
@@ -3151,12 +3160,12 @@ function drawTradeHouse(
 
   // Yellow safety perimeter & customs yard lane markings
   ctx.strokeStyle = '#eab308';
-  ctx.lineWidth = 1.5;
+  ctx.lineWidth = 1.3;
   ctx.beginPath();
-  const y0 = ptAlong(0.105, 0.06, lift + 2.5);
-  const y1 = ptAlong(0.105, 0.94, lift + 2.5);
-  const y2 = ptAlong(0.97, 0.94, lift + 2.5);
-  const y3 = ptAlong(0.97, 0.06, lift + 2.5);
+  const y0 = ptAlong(0.36, 0.06, lift + 2.5);
+  const y1 = ptAlong(0.36, 0.94, lift + 2.5);
+  const y2 = ptAlong(0.96, 0.94, lift + 2.5);
+  const y3 = ptAlong(0.96, 0.06, lift + 2.5);
   ctx.moveTo(y0.x, y0.y);
   ctx.lineTo(y1.x, y1.y);
   ctx.lineTo(y2.x, y2.y);
@@ -3164,16 +3173,15 @@ function drawTradeHouse(
   ctx.closePath();
   ctx.stroke();
 
-  // 3x18 Integrated Temporary Storage Yard bays (6 modular customs bays along longT in [0.12, 0.96])
-  const bayPalette = ['#0284c7', '#d97706', '#059669', '#0369a1', '#b45309', '#0f766e'];
+  // 3×3 Integrated Export Staging Yard (3 modular customs bays along longT in [0.40, 0.94])
+  const bayPalette = ['#0284c7', '#d97706', '#059669'];
   const stacksPerBay = tier === 3 ? 3 : tier === 2 ? 2 : 1;
-  const bayCount = 6;
+  const bayCount = 3;
   for (let bIdx = 0; bIdx < bayCount; bIdx++) {
-    const tStart = 0.13 + bIdx * 0.138;
-    const tEnd = tStart + 0.11;
-    // Bay divider stripe
-    const divL = ptAlong(tStart - 0.014, 0.08, lift + 2.5);
-    const divR = ptAlong(tStart - 0.014, 0.92, lift + 2.5);
+    const tStart = 0.41 + bIdx * 0.18;
+    const tEnd = tStart + 0.14;
+    const divL = ptAlong(tStart - 0.018, 0.08, lift + 2.5);
+    const divR = ptAlong(tStart - 0.018, 0.92, lift + 2.5);
     ctx.strokeStyle = 'rgba(226, 232, 240, 0.35)';
     ctx.lineWidth = 1;
     ctx.beginPath();
@@ -3181,38 +3189,36 @@ function drawTradeHouse(
     ctx.lineTo(divR.x, divR.y);
     ctx.stroke();
 
-    // Freight container stacks inside each bay (2 lanes)
     for (const lane of [0, 1]) {
       const s0 = lane === 0 ? 0.14 : 0.56;
       const s1 = lane === 0 ? 0.44 : 0.86;
       const maxH = lane === 0 ? stacksPerBay : Math.max(1, stacksPerBay - (bIdx % 2));
       for (let lvl = 0; lvl < maxH; lvl++) {
-        const z = lift + 2 + lvl * 8;
+        const z = lift + 2 + lvl * 7;
         const cTop = ptAlong(tStart, s0, z);
         const cRight = alongV ? ptAlong(tStart, s1, z) : ptAlong(tEnd, s0, z);
         const cBottom = ptAlong(tEnd, s1, z);
         const cLeft = alongV ? ptAlong(tEnd, s0, z) : ptAlong(tStart, s1, z);
         const col = bayPalette[(bIdx + lane + lvl) % bayPalette.length];
-        drawLitIsoWalls(ctx, cTop, cRight, cBottom, cLeft, 8, col);
+        drawLitIsoWalls(ctx, cTop, cRight, cBottom, cLeft, 7, col);
         ctx.fillStyle = shadeHex(col, 16);
         ctx.beginPath();
-        ctx.moveTo(cTop.x, cTop.y - 8);
-        ctx.lineTo(cRight.x, cRight.y - 8);
-        ctx.lineTo(cBottom.x, cBottom.y - 8);
-        ctx.lineTo(cLeft.x, cLeft.y - 8);
+        ctx.moveTo(cTop.x, cTop.y - 7);
+        ctx.lineTo(cRight.x, cRight.y - 7);
+        ctx.lineTo(cBottom.x, cBottom.y - 7);
+        ctx.lineTo(cLeft.x, cLeft.y - 7);
         ctx.closePath();
         ctx.fill();
       }
     }
 
-    // Overhead gantry cranes on Tier 2 and Tier 3 spanning the yard
-    if ((tier >= 2 && bIdx % 2 === 1) || (tier === 3 && bIdx % 2 === 0)) {
+    if ((tier >= 2 && bIdx === 1) || (tier === 3 && bIdx === 0)) {
       const midT = (tStart + tEnd) * 0.5;
       const gL = ptAlong(midT, 0.08, lift + 2);
       const gR = ptAlong(midT, 0.92, lift + 2);
-      const beamH = 26 + tier * 3;
+      const beamH = 22 + tier * 3;
       ctx.strokeStyle = '#f59e0b';
-      ctx.lineWidth = 2.4;
+      ctx.lineWidth = 2.0;
       ctx.beginPath();
       ctx.moveTo(gL.x, gL.y);
       ctx.lineTo(gL.x, gL.y - beamH);
@@ -3222,22 +3228,21 @@ function drawTradeHouse(
     }
   }
 
-  // Connected 3x2 Main Trade House Building at head end (longT in [0.005, 0.105])
+  // Connected 3×2 Main Trade House Building at head end (longT in [0.02, 0.35])
   const mZ = lift + 2;
-  const mTop = ptAlong(0.01, 0.06, mZ);
-  const mRight = alongV ? ptAlong(0.01, 0.94, mZ) : ptAlong(0.102, 0.06, mZ);
-  const mBottom = ptAlong(0.102, 0.94, mZ);
-  const mLeft = alongV ? ptAlong(0.102, 0.06, mZ) : ptAlong(0.01, 0.94, mZ);
-  const hallH = 28 + (tier - 1) * 7;
+  const mTop = ptAlong(0.02, 0.06, mZ);
+  const mRight = alongV ? ptAlong(0.02, 0.94, mZ) : ptAlong(0.35, 0.06, mZ);
+  const mBottom = ptAlong(0.35, 0.94, mZ);
+  const mLeft = alongV ? ptAlong(0.35, 0.06, mZ) : ptAlong(0.02, 0.94, mZ);
+  const hallH = 24 + (tier - 1) * 6;
 
   drawLitIsoWalls(ctx, mTop, mRight, mBottom, mLeft, hallH, def.wallColor);
   drawGabledOverhangRoof(ctx, mTop, mRight, mBottom, mLeft, hallH, def, tier);
 
-  // Connected covered customs skybridge linking Main Hall into Storage Yard
-  const gateTop = ptAlong(0.09, 0.34, mZ);
-  const gateRight = alongV ? ptAlong(0.09, 0.66, mZ) : ptAlong(0.135, 0.34, mZ);
-  const gateBottom = ptAlong(0.135, 0.66, mZ);
-  const gateLeft = alongV ? ptAlong(0.135, 0.34, mZ) : ptAlong(0.09, 0.66, mZ);
+  const gateTop = ptAlong(0.32, 0.34, mZ);
+  const gateRight = alongV ? ptAlong(0.32, 0.66, mZ) : ptAlong(0.40, 0.34, mZ);
+  const gateBottom = ptAlong(0.40, 0.66, mZ);
+  const gateLeft = alongV ? ptAlong(0.40, 0.34, mZ) : ptAlong(0.32, 0.66, mZ);
   drawLitIsoWalls(ctx, gateTop, gateRight, gateBottom, gateLeft, 13, '#0284c7');
   drawFlatTerraceRoof(ctx, gateTop, gateRight, gateBottom, gateLeft, 13, def, tier);
 
@@ -4390,30 +4395,6 @@ function drawMarbleQuarry(
   ctx.lineTo(cx + 10, cy - 36 - (tier - 1) * 6);
   ctx.lineTo(cx - 8, cy - 28 - (tier - 1) * 4);
   ctx.stroke();
-}
-
-function drawRubberTapper(
-  ctx: CanvasRenderingContext2D,
-  cx: number,
-  cy: number,
-  def: BuildingDef,
-  tier: 1 | 2 | 3
-): void {
-  drawSmallIsoBarn(ctx, cx + 10, cy - 2, def.wallColor, def.roofColor);
-  if (tier >= 2) {
-    drawSmallIsoBarn(ctx, cx + 10, cy - 12, def.wallColor, '#fde047');
-  }
-  for (const dx of [-13, -2]) {
-    const tx = cx + dx;
-    ctx.fillStyle = '#cbd5e1';
-    ctx.fillRect(tx - 2.5, cy - 24, 5, 22);
-    ctx.fillStyle = '#15803d';
-    ctx.beginPath();
-    ctx.arc(tx, cy - 27, 9, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = '#fef08a';
-    ctx.fillRect(tx + 1, cy - 10, 3.5, 4);
-  }
 }
 
 function drawCargoWater(ctx: CanvasRenderingContext2D, pos: { x: number; y: number }): void {

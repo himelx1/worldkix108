@@ -497,7 +497,7 @@ export class CitizenSystem {
           def.isEcoOrchard ||
           def.role === 'forestry_estate' ||
           def.professionHint === 'forester' ||
-          Boolean(def.recipe?.outputs?.wood || def.recipe?.outputs?.timber || def.recipe?.outputs?.bamboo)
+          Boolean(def.recipe?.outputs?.wood || def.recipe?.outputs?.plywood || def.recipe?.outputs?.bamboo)
         ) {
           agent.carrying = 'wood';
         } else {

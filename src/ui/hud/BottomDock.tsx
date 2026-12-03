@@ -558,7 +558,7 @@ export const BottomDock: React.FC<BottomDockProps> = ({ snap }) => {
                   ? `Tile (${ghostInfo.gx}, ${ghostInfo.gy}) · Tap Confirm or tap tile again`
                   : ghostInfo.reason
                 : ghostDef.isAutomatedTreePlantation
-                  ? 'Tap unlocked land for 20×50 reserve (10×20 hall + 800-plot yard)'
+                  ? 'Tap unlocked land for 3×5 reserve (2×2 office + 36-plot yard)'
                   : 'Tap any flat cleared tile'}
             </div>
           </div>

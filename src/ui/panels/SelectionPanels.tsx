@@ -12,26 +12,23 @@ import {
   Move,
   Copy,
   Waves,
-  Trees,
-  Building2,
   GitBranch,
-  Globe,
-  Landmark,
-  Truck,
+  Layers,
 } from 'lucide-react';
-import { formatInGameHourlyRate } from '../../core/Formatters';
 import {
   BiomeId,
-  type BuildingOperatingMode,
-  type BuildingPriorityLevel,
-  type BuildingScheduleMode,
   RoadDirection,
   UtilityFlag,
   ZONE_META,
   ZoneType,
 } from '../../core/GameState';
-import { BUILDINGS, ERA_TIERS, getBuildingFootprint, getCorporateLevelTitle } from '../../data/buildings.data';
-import { RESOURCES, ResourceId } from '../../data/resources.data';
+import {
+  BUILDINGS,
+  ERA_TIERS,
+  getBuildingFootprint,
+  getCorporateLevelTitle,
+  getModularExtensions,
+} from '../../data/buildings.data';
 import { getRoadProperties, ROAD_UPGRADE_TIERS, ROADS, RoadType } from '../../data/roads.data';
 import {
   DEPOSIT_NAMES,
@@ -41,21 +38,20 @@ import {
   isTreeFeature,
   TREE_SPECIES,
 } from '../../data/trees.data';
+import { getBuildingDetailedTelemetry } from '../../systems/BuildingCapabilities';
 import {
   BuildingCostCalculator,
-  DEFAULT_BUILDING_SETTINGS,
   buildUpgradeDeltas,
-  getBuildingSimSnapshot,
-  getDynamicBuildingSummary,
   getEffectiveMaxLevel,
 } from '../../systems/BuildingSimulation';
 import { BuildingSystem } from '../../systems/BuildingSystem';
-import { DistrictServiceSystem } from '../../systems/DistrictServiceSystem';
-import { IcfSystem } from '../../systems/IcfSystem';
-import { ProductionSystem } from '../../systems/ProductionSystem';
 import { TradeHouseSystem } from '../../systems/TradeHouseSystem';
 import { TreeGrowthSystem } from '../../systems/TreeGrowthSystem';
 import { GameController, GameSnapshot } from '../bridge/GameController';
+import { BuildingPreviewIcon } from '../components/BuildingPreviewIcon';
+import { BuildingCategorySections } from './building-info/BuildingCategorySections';
+import { BuildingOperatingControls } from './building-info/BuildingOperatingControls';
+import { BuildingUtilitiesAndCosts } from './building-info/BuildingUtilitiesAndCosts';
 import { TreePlantationPanel } from './TreePlantationPanel';
 
 export const SelectionPanels: React.FC<{ snap: GameSnapshot }> = ({ snap }) => {
@@ -77,20 +73,24 @@ export const SelectionPanels: React.FC<{ snap: GameSnapshot }> = ({ snap }) => {
     const def = BUILDINGS[b.defId];
     if (!def) return null;
 
+    if (def.isAutomatedTreePlantation) {
+      return <TreePlantationPanel building={b} state={snap.state} />;
+    }
+
     const fp = getBuildingFootprint(def, b.rotation ?? 0);
     const maxLevel = getEffectiveMaxLevel(def);
     const canUpgrade = b.status !== 'constructing' && b.level < maxLevel;
     const preview = BuildingSystem.getBuildingUpgradePreview(b, snap.state);
-    const simSnap = getBuildingSimSnapshot(b, snap.state, (rid) =>
-      BuildingSystem.getResourceProducers(rid)
-    );
-    const dynSummary = getDynamicBuildingSummary(def, b.level, b, snap.state);
     const copyCost = BuildingCostCalculator.getCopyCost(def, b.level);
-    const adj = ProductionSystem.getBuildingAdjacencyBonus(
+    const telemetry = getBuildingDetailedTelemetry(
       b,
       snap.state,
-      GameController.engine.chunks
+      GameController.engine.chunks,
+      GameController.engine.roadNet,
+      GameController.engine.workforce
     );
+    if (!telemetry) return null;
+
     const existingDefCount = snap.state.buildings.filter((item) => item.defId === b.defId).length;
     const atWorldLimit = def.maxPerWorld !== undefined && existingDefCount >= def.maxPerWorld;
     const copyUnlocked =
@@ -98,40 +98,51 @@ export const SelectionPanels: React.FC<{ snap: GameSnapshot }> = ({ snap }) => {
       snap.state.level >= def.unlockLevel &&
       (!def.requiredTech || snap.state.unlockedTechIds.includes(def.requiredTech));
 
-    if (def.isAutomatedTreePlantation) {
-      return <TreePlantationPanel building={b} state={snap.state} />;
-    }
-
     const upgradeDeltas = preview?.next ? buildUpgradeDeltas(preview.cur, preview.next) : [];
     const upgradeDiffs: string[] = upgradeDeltas.map((d) => `${d.label}: ${d.current} → ${d.next}`);
 
+    const statusTextClass =
+      telemetry.statusTone === 'good'
+        ? 'text-emerald-300'
+        : telemetry.statusTone === 'warn'
+          ? 'text-amber-300'
+          : telemetry.statusTone === 'bad'
+            ? 'text-rose-300'
+            : 'text-stone-300';
+
+    const metaParts = [
+      ERA_TIERS[def.eraTier].shortName,
+      `Tier ${def.industrialTier}`,
+      telemetry.profile.industryLabel,
+      `${fp.width}×${fp.height}`,
+      def.modularRole ? (def.modularRole === 'core' ? 'Modular Core' : 'Modular Wing') : null,
+      `#${b.id} (${b.gx}, ${b.gy})`,
+    ].filter(Boolean);
+
     return (
       <div className="pointer-events-auto fixed bottom-24 inset-x-0 z-30 flex justify-center px-3">
-        <div className="w-full max-w-md min-w-0 max-h-[68vh] overflow-y-auto bg-gradient-to-b from-[#142c20]/98 to-[#091610]/98 backdrop-blur-md border border-emerald-700/60 rounded-2xl p-4 shadow-[inset_0_1px_0_rgba(255,255,255,0.12),0_16px_40px_rgba(0,0,0,0.6)] space-y-2.5">
-          <div className="flex items-start justify-between gap-2 min-w-0">
-            <div className="min-w-0">
-              <div className="text-sm font-bold text-stone-100 tabular-nums truncate">
-                {def.name} · Lv.{b.level}/{maxLevel} ({fp.width}×{fp.height})
-              </div>
-              <div className="text-[10px] font-semibold mt-0.5" style={{ color: ERA_TIERS[def.eraTier].color }}>
-                {ERA_TIERS[def.eraTier].shortName} · Tier {def.industrialTier}
-              </div>
-              <div className="text-xs text-stone-300/85 mt-0.5 tabular-nums">
-                ID #{b.id} · Status:{' '}
-                <span className="text-amber-300 font-semibold capitalize">
-                  {b.status.replace(/_/g, ' ')}
-                </span>
-                {b.status === 'constructing' ? ` (${Math.round(b.buildProgress * 100)}%)` : ''}
-                {` · (${b.gx}, ${b.gy})`}
-              </div>
-              {def.corporateSector ? (
-                <div className="flex items-center gap-1 text-[11px] font-bold text-cyan-300 mt-0.5">
-                  <Building2 className="w-3.5 h-3.5 shrink-0" />
-                  <span>
-                    {def.corporateSector} · {getCorporateLevelTitle(b.level)}
-                  </span>
+        <div className="w-full max-w-md min-w-0 max-h-[70vh] overflow-y-auto bg-gradient-to-b from-[#142c20]/98 to-[#091610]/98 backdrop-blur-md border border-emerald-700/60 rounded-2xl p-4 shadow-[inset_0_1px_0_rgba(255,255,255,0.12),0_16px_40px_rgba(0,0,0,0.6)] space-y-2.5">
+          {/* Header: Archetype Icon + Name + Unboxed Dot-Separated Metadata + Clear Status */}
+          <div className="flex items-start justify-between gap-2.5 min-w-0">
+            <div className="flex items-start gap-2.5 min-w-0">
+              <BuildingPreviewIcon def={def} className="w-12 h-12 shrink-0" />
+              <div className="min-w-0">
+                <div className="text-sm font-bold text-stone-100 tabular-nums truncate">
+                  {def.name} · Lv.{b.level}/{maxLevel}
                 </div>
-              ) : null}
+                <div
+                  className="text-[11px] font-semibold mt-0.5 tabular-nums truncate"
+                  style={{ color: ERA_TIERS[def.eraTier].color }}
+                >
+                  {metaParts.join(' · ')}
+                </div>
+                <div className="text-xs mt-1 tabular-nums leading-snug">
+                  <span className={`font-bold ${statusTextClass}`}>{telemetry.statusLabel}</span>
+                  {telemetry.statusDetail ? (
+                    <span className="text-stone-300"> · {telemetry.statusDetail}</span>
+                  ) : null}
+                </div>
+              </div>
             </div>
             <button
               type="button"
@@ -140,219 +151,61 @@ export const SelectionPanels: React.FC<{ snap: GameSnapshot }> = ({ snap }) => {
                 GameController.clearSelection();
               }}
               className="min-w-[44px] min-h-[44px] flex items-center justify-center rounded-xl bg-[#0a1a12] border border-emerald-800/60 text-stone-300 hover:text-white shrink-0"
+              aria-label="Close building panel"
             >
               <X className="w-4 h-4" />
             </button>
           </div>
 
-          <div className="text-xs text-emerald-200/95 bg-[#081710] border border-emerald-800/55 rounded-xl px-3 py-2 space-y-1.5 tabular-nums">
-            <div className="font-semibold text-stone-100 leading-snug">{dynSummary.headline}</div>
-            {dynSummary.metrics.length > 0 ? (
-              <div className="grid grid-cols-2 sm:grid-cols-3 gap-1.5 text-[10px]">
-                {dynSummary.metrics.map((m) => (
-                  <div
-                    key={m.label}
-                    className="px-2 py-1.5 rounded-lg bg-[#05100b] border border-emerald-900/50 min-w-0"
-                  >
-                    <div className="text-stone-400 truncate">{m.label}</div>
-                    <div
-                      className={`font-bold truncate ${
-                        m.accent === 'amber'
-                          ? 'text-amber-300'
-                          : m.accent === 'sky'
-                            ? 'text-sky-300'
-                            : m.accent === 'rose'
-                              ? 'text-rose-300'
-                              : m.accent === 'emerald'
-                                ? 'text-emerald-300'
-                                : 'text-stone-200'
-                      }`}
-                    >
-                      {m.value}
-                    </div>
-                  </div>
-                ))}
-              </div>
-            ) : null}
-            {simSnap && simSnap.storageType !== 'none' ? (
-              <div className="text-[11px] text-amber-200 font-medium pt-0.5">
-                {simSnap.storageType === 'crop' ? 'Crop Inventory Stored:' : 'Material Inventory Stored:'}{' '}
-                <strong>{simSnap.relevantStoredTotal.toLocaleString()}</strong> /{' '}
-                {simSnap.relevantStoredCapacity.toLocaleString()} units
-              </div>
-            ) : null}
-          </div>
-
           <p className="text-[11px] text-stone-400 leading-relaxed">{def.description}</p>
 
-          {/* Trade House Quick Control */}
-          {def.role === 'trade_hub' ? (() => {
-            const thCap = TradeHouseSystem.getStorageCapPerItem(snap.state);
-            const thSellCap = TradeHouseSystem.getHourlySellCapPerItem(snap.state);
-            const thStored = TradeHouseSystem.getTotalStoredUnits(snap.state);
-            const thState = TradeHouseSystem.ensureState(snap.state);
-            return (
-              <div className="p-3 rounded-xl bg-[#081912] border border-emerald-700/55 space-y-2 text-xs tabular-nums">
-                <div className="flex items-center justify-between font-bold text-emerald-300">
-                  <span className="flex items-center gap-1.5">
-                    <Globe className="w-4 h-4 shrink-0" /> Integrated Trade Compound (3×20)
-                  </span>
-                  <span>Lv.{b.level}/10</span>
-                </div>
-                <div className="text-[11px] text-stone-300">
-                  3×2 Main Customs Hall + 3×18 One-Way Export Yard · Auto-Sell{' '}
-                  <strong className={thState.autoSellEnabled ? 'text-emerald-300' : 'text-amber-300'}>
-                    {thState.autoSellEnabled ? 'ON' : 'OFF'}
-                  </strong>
-                </div>
-                <div className="grid grid-cols-3 gap-1.5 text-[10px]">
-                  <div className="p-2 rounded-lg bg-[#05100b] border border-emerald-900/50">
-                    <div className="text-stone-400">Yard Stock</div>
-                    <strong className="text-stone-100">{Math.floor(thStored).toLocaleString()}</strong>
-                  </div>
-                  <div className="p-2 rounded-lg bg-[#05100b] border border-emerald-900/50">
-                    <div className="text-stone-400">Cap / Item</div>
-                    <strong className="text-cyan-300">
-                      {b.status === 'constructing' ? '—' : Number.isFinite(thCap) ? thCap.toLocaleString() : 'Unlimited'}
-                    </strong>
-                  </div>
-                  <div className="p-2 rounded-lg bg-[#05100b] border border-emerald-900/50">
-                    <div className="text-stone-400">Sell / Hr</div>
-                    <strong className="text-amber-300">
-                      {b.status === 'constructing' ? '—' : thSellCap.toLocaleString()}
-                    </strong>
-                  </div>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => GameController.openTradeHouse()}
-                  className="w-full min-h-[44px] px-3 rounded-xl bg-gradient-to-b from-amber-400 to-amber-500 text-stone-950 font-bold text-xs"
-                >
-                  Open Trade House Operations
-                </button>
-              </div>
-            );
-          })() : null}
+          {/* Category-Specific Main Sections (Residential / Production / Utility / Storage / Commercial / Public Service) */}
+          <BuildingCategorySections building={b} state={snap.state} telemetry={telemetry} />
 
-          {/* International Currency Fund Quick Control */}
-          {def.role === 'icf_bank' ? (() => {
-            const avail = IcfSystem.getAvailableCreditFx(snap.state);
-            const debt = IcfSystem.getTotalActiveDebtFx(snap.state);
+          {/* Utilities (Electricity MW & Water kL Required vs Supplied) & Itemized Running Costs */}
+          <BuildingUtilitiesAndCosts telemetry={telemetry} />
+
+          {/* Modular Infrastructure Info */}
+          {def.modularGroup ? (() => {
+            const wingDefs = getModularExtensions(def.modularGroup).filter((d) => d.modularRole === 'extension');
+            const activeWings = snap.state.buildings.filter(
+              (inst) =>
+                inst.status !== 'constructing' &&
+                inst.enabled &&
+                BUILDINGS[inst.defId]?.modularGroup === def.modularGroup &&
+                BUILDINGS[inst.defId]?.modularRole === 'extension'
+            ).length;
+            const tradeBonus =
+              def.modularGroup === 'trade_exchange' ? TradeHouseSystem.getModularBonus(snap.state) : null;
             return (
-              <div className="p-3 rounded-xl bg-[#0d2433] border border-cyan-700/55 space-y-2 text-xs tabular-nums">
+              <div className="p-2.5 rounded-xl bg-[#071920] border border-cyan-800/55 text-[11px] space-y-1 tabular-nums">
                 <div className="flex items-center justify-between font-bold text-cyan-200">
                   <span className="flex items-center gap-1.5">
-                    <Landmark className="w-4 h-4 shrink-0" /> International Currency Fund
+                    <Layers className="w-3.5 h-3.5 shrink-0 text-cyan-400" />
+                    Modular Infrastructure ({activeWings} Active Wings)
                   </span>
-                  <span>0% Interest</span>
+                  {tradeBonus ? (
+                    <span className="text-emerald-300 text-[10px]">
+                      {Math.round((tradeBonus.storageMult - 1) * 100)}% Cap · {Math.round((tradeBonus.sellRateMult - 1) * 100)}% Sell
+                    </span>
+                  ) : null}
                 </div>
-                <div className="grid grid-cols-2 gap-1.5 text-[11px]">
-                  <div className="p-2 rounded-lg bg-[#06121b] border border-cyan-900/50">
-                    <div className="text-stone-400">Available Credit</div>
-                    <strong className="text-emerald-300">{avail.toFixed(0)} FX</strong>
+                {def.modularBonusDesc ? (
+                  <div className="text-[10px] text-stone-300">{def.modularBonusDesc}</div>
+                ) : null}
+                {wingDefs.length > 0 ? (
+                  <div className="text-[10px] text-cyan-300/90">
+                    Compatible Wings: {wingDefs.map((w) => `${w.name} (${w.width}×${w.height})`).join(' · ')}
                   </div>
-                  <div className="p-2 rounded-lg bg-[#06121b] border border-cyan-900/50">
-                    <div className="text-stone-400">Active Debt</div>
-                    <strong className="text-orange-300">{debt.toFixed(2)} FX</strong>
-                  </div>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => GameController.openIcf()}
-                  className="w-full min-h-[44px] px-3 rounded-xl bg-cyan-500/20 border border-cyan-400/60 text-cyan-100 font-bold text-xs"
-                >
-                  Open ICF Credit &amp; Loans
-                </button>
+                ) : null}
               </div>
             );
           })() : null}
 
-          {def.truckCapacity ||
-          simSnap?.stats.granaryBonus ||
-          simSnap?.stats.warehouseBonus ||
-          simSnap?.stats.storageCapacityBonus ? (
-            <div className="flex flex-wrap gap-2 text-[11px] text-cyan-200 bg-[#071820] border border-cyan-800/50 rounded-xl px-3 py-1.5 tabular-nums">
-              {def.truckCapacity ? (
-                <span className="inline-flex items-center gap-1">
-                  <Truck className="w-3.5 h-3.5 text-lime-300" /> Fleet: {def.truckCapacity} Trucks
-                </span>
-              ) : null}
-              {simSnap?.stats.granaryBonus ? (
-                <span>Crop Storage: +{simSnap.stats.granaryBonus}/crop</span>
-              ) : null}
-              {(simSnap?.stats.warehouseBonus ?? 0) + (simSnap?.stats.storageCapacityBonus ?? 0) > 0 ? (
-                <span>
-                  Material Storage: +
-                  {(simSnap?.stats.warehouseBonus ?? 0) + (simSnap?.stats.storageCapacityBonus ?? 0)}/item
-                </span>
-              ) : null}
-            </div>
-          ) : null}
+          {/* Operating Settings (strictly gated inside BuildingOperatingControls to factories/mines/farms/utility generators) */}
+          <BuildingOperatingControls building={b} telemetry={telemetry} />
 
-          {adj.labels.length > 0 ? (
-            <div className="text-[11px] font-medium text-emerald-300 bg-emerald-950/60 border border-emerald-700/50 rounded-xl px-3 py-2 tabular-nums">
-              Adjacency Bonus: {adj.labels.join(' · ')}
-            </div>
-          ) : null}
-
-          {(def.recipe || def.isAutomatedTreePlantation) && (
-            <div className="text-[11px] text-stone-200 bg-[#08150f] border border-emerald-800/60 rounded-xl px-3 py-2 tabular-nums space-y-1.5">
-              {def.recipe ? (
-                <div>
-                  Cycle ({def.recipe.cycleSeconds}s):{' '}
-                  {Object.keys(def.recipe.inputs).length > 0
-                    ? Object.entries(def.recipe.inputs)
-                        .map(([k, v]) => `${v} ${RESOURCES[k as ResourceId]?.name ?? k}`)
-                        .join(' + ')
-                    : 'Natural Harvest'}{' '}
-                  →{' '}
-                  {Object.keys(def.recipe.outputs).length > 0
-                    ? Object.entries(def.recipe.outputs)
-                        .map(([k, v]) => `${v} ${RESOURCES[k as ResourceId]?.name ?? k}`)
-                        .join(' + ')
-                    : 'Power Output'}
-                </div>
-              ) : null}
-              <div className="grid grid-cols-3 gap-1.5 text-[10px]">
-                <div className="p-1.5 rounded-lg bg-[#05100b] border border-emerald-900/50">
-                  <div className="text-stone-400">Capacity/hr</div>
-                  <div className="font-bold text-stone-100">
-                    {formatInGameHourlyRate(b.theoreticalHourlyRate ?? preview?.cur.totalHourlyOutput ?? 0)}
-                  </div>
-                </div>
-                <div className="p-1.5 rounded-lg bg-[#05100b] border border-emerald-900/50">
-                  <div className="text-stone-400">Actual/hr</div>
-                  <div className={`font-bold ${(b.actualHourlyRate ?? 0) > 0 ? 'text-emerald-300' : 'text-red-300'}`}>
-                    {formatInGameHourlyRate(b.actualHourlyRate ?? 0)}
-                  </div>
-                </div>
-                <div className="p-1.5 rounded-lg bg-[#05100b] border border-emerald-900/50">
-                  <div className="text-stone-400">Produced</div>
-                  <div className="font-bold text-amber-300">{Math.round(b.realizedOutputTotal ?? 0)}</div>
-                </div>
-              </div>
-              {def.recipe && Object.keys(def.recipe.inputs).length > 0 ? (
-                <div className="flex flex-wrap gap-x-2.5 gap-y-0.5 text-[10px]">
-                  {Object.entries(def.recipe.inputs).map(([k, needRaw]) => {
-                    const need = needRaw ?? 0;
-                    const have = Math.floor(snap.state.resources[k as ResourceId] ?? 0);
-                    return (
-                      <span key={k} className={have >= need ? 'text-emerald-300' : 'text-red-300 font-semibold'}>
-                        {RESOURCES[k as ResourceId]?.name ?? k}: {have}/{need}
-                      </span>
-                    );
-                  })}
-                </div>
-              ) : null}
-              {b.productionBottleneck ? (
-                <div className={`text-[10px] font-medium ${b.status === 'active' ? 'text-emerald-300' : 'text-amber-300'}`}>
-                  Status: {b.productionBottleneck}
-                </div>
-              ) : null}
-            </div>
-          )}
-
-          {/* Upgrade Preview Box */}
+          {/* Upgrade Preview */}
           {canUpgrade && preview?.next ? (
             <div className="p-2.5 rounded-xl bg-[#0c2117] border border-amber-600/45 text-[11px] space-y-1 tabular-nums">
               <div className="flex items-center justify-between gap-2 font-bold text-amber-300">
@@ -370,7 +223,7 @@ export const SelectionPanels: React.FC<{ snap: GameSnapshot }> = ({ snap }) => {
                   {preview.cost.materials.map((m) => (
                     <span
                       key={m.resourceId}
-                      className={m.missing > 0 ? 'text-red-300 font-semibold' : 'text-stone-200'}
+                      className={m.missing > 0 ? 'text-rose-300 font-semibold' : 'text-stone-200'}
                     >
                       {m.name}: {m.have}/{m.need}
                     </span>
@@ -380,256 +233,7 @@ export const SelectionPanels: React.FC<{ snap: GameSnapshot }> = ({ snap }) => {
             </div>
           ) : null}
 
-          {def.powerDemand || def.waterDemand || def.requiresRoad || b.connectedRoadCluster > 0 ? (
-            <div className="flex flex-wrap gap-3 text-[11px] tabular-nums px-1">
-              {def.powerDemand ? (
-                <span className={b.powerConnected && (b.powerSatisfaction ?? 0) > 0 ? 'text-amber-200 font-medium' : 'text-red-300 font-semibold'}>
-                  Power: {b.powerConnected ? `${Math.round((b.powerSatisfaction ?? 0) * 100)}%` : 'Off-Grid'}
-                  {b.powerReason && b.powerReason !== 'ok' ? ` (${b.powerReason.replace(/_/g, ' ')})` : ''}
-                </span>
-              ) : null}
-              {def.waterDemand ? (
-                <span className={b.waterConnected && (b.waterSatisfaction ?? 0) > 0 ? 'text-sky-200 font-medium' : 'text-red-300 font-semibold'}>
-                  Water: {b.waterConnected ? `${Math.round((b.waterSatisfaction ?? 0) * 100)}%` : 'Off-Grid'}
-                  {b.waterReason && b.waterReason !== 'ok' ? ` (${b.waterReason.replace(/_/g, ' ')})` : ''}
-                </span>
-              ) : null}
-              {(() => {
-                const roadNet = GameController.engine.roadNet;
-                const access = roadNet.getCachedRoadAccess(b, GameController.engine.chunks);
-                const clusterInfo =
-                  access.connectedCluster > 0 ? roadNet.getClusterInfo(access.connectedCluster) : undefined;
-                const needsHeavy =
-                  def.category === 'industrial' ||
-                  def.category === 'production' ||
-                  def.category === 'storage' ||
-                  def.role === 'trade_hub' ||
-                  def.subCategory === 'trade_port' ||
-                  (def.truckCapacity ?? 0) > 0;
-                const congestionPct = Math.round((1 - (b.congestionFactor ?? 1)) * 100);
-                if (access.connectedCluster > 0) {
-                  return (
-                    <>
-                      <span className={clusterInfo?.isDisconnected ? 'text-amber-300 font-semibold' : 'text-emerald-300 font-medium'}>
-                        Road: {clusterInfo?.isDisconnected ? `Isolated Net #${access.connectedCluster}` : `Net #${access.connectedCluster}`}
-                        {congestionPct > 5 ? ` · ${congestionPct}% Traffic` : ''}
-                      </span>
-                      {needsHeavy && access.restrictedForHeavyTrucks ? (
-                        <span className="text-amber-300 font-semibold">Narrow Road — Heavy Trucks Restricted</span>
-                      ) : null}
-                    </>
-                  );
-                }
-                if (def.requiresRoad) {
-                  return <span className="text-red-300 font-semibold">{b.roadReason || 'Road: No Road Access'}</span>;
-                }
-                return null;
-              })()}
-              {(() => {
-                const cov = DistrictServiceSystem.getBuildingCoverage(b, snap.state);
-                const covered =
-                  cov.hasCivicHqOrSub ||
-                  cov.hasTaxCoverage ||
-                  cov.hasEducationCoverage ||
-                  cov.hasWorkerCoverage ||
-                  cov.hasGovCoverage;
-                return covered ? <span className="text-emerald-300 font-medium">District Covered</span> : null;
-              })()}
-            </div>
-          ) : null}
-
-          {def.maxWorkers > 0 ? (
-            (() => {
-              const effMax = GameController.engine.workforce.getEffectiveMaxWorkers(b);
-              return (
-                <div className="flex items-center justify-between text-xs bg-[#08150f] border border-emerald-800/60 rounded-xl px-3 py-2 tabular-nums">
-                  <span className="text-stone-200 font-medium">
-                    Workers: {b.assignedWorkers}/{effMax}
-                    {b.lockedWorkers !== null ? ' · Pinned' : ' · Auto'}
-                  </span>
-                  <div className="flex items-center gap-1.5">
-                    <button
-                      type="button"
-                      onClick={() =>
-                        GameController.dispatch({
-                          type: 'SET_BUILDING_WORKERS',
-                          buildingId: b.id,
-                          lockedWorkers: Math.max(0, (b.lockedWorkers ?? b.assignedWorkers) - 1),
-                        })
-                      }
-                      className="w-10 h-10 rounded-lg bg-[#142c20] border border-emerald-800/60 text-stone-100 font-bold"
-                    >
-                      -
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() =>
-                        GameController.dispatch({
-                          type: 'SET_BUILDING_WORKERS',
-                          buildingId: b.id,
-                          lockedWorkers: Math.min(effMax, (b.lockedWorkers ?? b.assignedWorkers) + 1),
-                        })
-                      }
-                      className="w-10 h-10 rounded-lg bg-[#142c20] border border-emerald-800/60 text-stone-100 font-bold"
-                    >
-                      +
-                    </button>
-                    {b.lockedWorkers !== null ? (
-                      <button
-                        type="button"
-                        onClick={() =>
-                          GameController.dispatch({
-                            type: 'SET_BUILDING_WORKERS',
-                            buildingId: b.id,
-                            lockedWorkers: null,
-                          })
-                        }
-                        className="h-10 px-2.5 rounded-lg bg-emerald-700 text-white text-[11px] font-semibold"
-                      >
-                        Auto
-                      </button>
-                    ) : null}
-                  </div>
-                </div>
-              );
-            })()
-          ) : null}
-
-          {/* Building Operating Settings */}
-          {(() => {
-            const bSettings = b.settings ?? DEFAULT_BUILDING_SETTINGS;
-            return (
-              <div className="p-3 rounded-xl bg-[#08150f] border border-emerald-800/60 space-y-2 text-xs tabular-nums">
-                <div className="flex items-center justify-between">
-                  <span className="font-bold text-stone-100">Operating Settings</span>
-                  <span className="text-[11px] font-semibold text-amber-300">
-                    Output {bSettings.targetOutputPct}%
-                  </span>
-                </div>
-
-                <div>
-                  <div className="text-[10px] text-stone-400 mb-1">Mode</div>
-                  <div className="grid grid-cols-4 gap-1">
-                    {(
-                      [
-                        ['standard', 'Standard'],
-                        ['overdrive', 'Overdrive'],
-                        ['eco', 'Eco'],
-                        ['night_shift', 'Night'],
-                      ] as Array<[BuildingOperatingMode, string]>
-                    ).map(([mode, label]) => (
-                      <button
-                        key={mode}
-                        type="button"
-                        onClick={() =>
-                          GameController.dispatch({
-                            type: 'SET_BUILDING_SETTINGS',
-                            buildingId: b.id,
-                            settings: { operatingMode: mode },
-                          })
-                        }
-                        className={`min-h-[34px] px-1 rounded-lg text-[10px] font-bold border ${
-                          bSettings.operatingMode === mode
-                            ? 'bg-amber-400 border-amber-300 text-stone-950'
-                            : 'bg-[#05100b] border-emerald-900/60 text-stone-300'
-                        }`}
-                      >
-                        {label}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-
-                <div className="grid grid-cols-2 gap-2">
-                  <div>
-                    <div className="text-[10px] text-stone-400 mb-1">Priority</div>
-                    <div className="grid grid-cols-3 gap-1">
-                      {(
-                        [
-                          ['low', 'Low'],
-                          ['normal', 'Norm'],
-                          ['high', 'High'],
-                        ] as Array<[BuildingPriorityLevel, string]>
-                      ).map(([prio, label]) => (
-                        <button
-                          key={prio}
-                          type="button"
-                          onClick={() =>
-                            GameController.dispatch({
-                              type: 'SET_BUILDING_SETTINGS',
-                              buildingId: b.id,
-                              settings: { priority: prio },
-                            })
-                          }
-                          className={`min-h-[32px] rounded-lg text-[10px] font-bold border ${
-                            bSettings.priority === prio
-                              ? 'bg-emerald-500 border-emerald-400 text-stone-950'
-                              : 'bg-[#05100b] border-emerald-900/60 text-stone-300'
-                          }`}
-                        >
-                          {label}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-                  <div>
-                    <div className="text-[10px] text-stone-400 mb-1">Schedule</div>
-                    <div className="grid grid-cols-3 gap-1">
-                      {(
-                        [
-                          ['always', '24/7'],
-                          ['day_only', 'Day'],
-                          ['night_only', 'Night'],
-                        ] as Array<[BuildingScheduleMode, string]>
-                      ).map(([sched, label]) => (
-                        <button
-                          key={sched}
-                          type="button"
-                          onClick={() =>
-                            GameController.dispatch({
-                              type: 'SET_BUILDING_SETTINGS',
-                              buildingId: b.id,
-                              settings: { scheduleMode: sched },
-                            })
-                          }
-                          className={`min-h-[32px] rounded-lg text-[10px] font-bold border ${
-                            bSettings.scheduleMode === sched
-                              ? 'bg-sky-400 border-sky-300 text-stone-950'
-                              : 'bg-[#05100b] border-emerald-900/60 text-stone-300'
-                          }`}
-                        >
-                          {label}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-                </div>
-
-                <div>
-                  <div className="flex justify-between text-[10px] text-stone-400 mb-0.5">
-                    <span>Target Output Rate</span>
-                    <span className="text-stone-200 font-semibold">{bSettings.targetOutputPct}%</span>
-                  </div>
-                  <input
-                    type="range"
-                    min={25}
-                    max={100}
-                    step={5}
-                    value={bSettings.targetOutputPct}
-                    onChange={(e) =>
-                      GameController.dispatch({
-                        type: 'SET_BUILDING_SETTINGS',
-                        buildingId: b.id,
-                        settings: { targetOutputPct: Number(e.target.value) },
-                      })
-                    }
-                    className="w-full accent-amber-400"
-                  />
-                </div>
-              </div>
-            );
-          })()}
-
+          {/* Building Actions */}
           <div className="space-y-2 pt-0.5">
             <div className="flex items-center gap-2">
               {canUpgrade && preview ? (

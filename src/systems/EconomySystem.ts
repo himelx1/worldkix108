@@ -266,7 +266,8 @@ export class EconomySystem {
 
       if (b.assignedWorkers > 0) {
         const wageRate = def.workerClass === 'engineer' ? 1.2 : def.workerClass === 'artisan' ? 0.7 : 0.35;
-        const bWages = b.assignedWorkers * wageRate;
+        const opMod = getOperatingSettingsModifiers(b, state.timeOfDayHours);
+        const bWages = b.assignedWorkers * wageRate * opMod.wageMult;
         wagesPerMin += bWages;
         citySnap.wageExpense += bWages;
       }

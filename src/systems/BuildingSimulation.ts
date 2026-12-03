@@ -32,99 +32,99 @@ export interface PlantationLevelSpec {
   label: string;
 }
 
-export const PLANTATION_TOTAL_SLOTS = 288; // 18 organised plantation rows (9 row blocks × 2 column wings) inside 20×50 compound
-export const PLANTATION_DEFAULT_RESERVE_WOOD = 20_000;
+export const PLANTATION_TOTAL_SLOTS = 36; // 18 organised plantation sub-rows (9 row blocks × 2 wing columns) inside 3×5 compound
+export const PLANTATION_DEFAULT_RESERVE_WOOD = 2_000;
 
 export const PLANTATION_LEVEL_SPECS: ReadonlyArray<PlantationLevelSpec> = [
   {
     level: 1,
-    maxTrees: 96,
-    harvesterCount: 4,
+    maxTrees: 12,
+    harvesterCount: 2,
     excavatorCount: 1,
     truckCount: 2,
-    excavatorCapacity: 24,
-    truckCapacity: 48,
+    excavatorCapacity: 18,
+    truckCapacity: 32,
     defaultReserveWood: PLANTATION_DEFAULT_RESERVE_WOOD,
-    requiredWorkers: 32,
-    growSeconds: 160,
-    cutSeconds: 9.0,
-    woodPerTree: 18,
-    timberYardCapacity: 30_000,
-    nurseryCapacity: 24,
+    requiredWorkers: 8,
+    growSeconds: 135,
+    cutSeconds: 7.5,
+    woodPerTree: 16,
+    timberYardCapacity: 5_000,
+    nurseryCapacity: 8,
     efficiency: 1.0,
-    label: '6 active rows, 4 tree cutters, 1 excavator, 2 trucks & 30k yard',
+    label: '12 tree plots, 2 harvesters, 1 loader, 2 trucks & 5k yard',
   },
   {
     level: 2,
-    maxTrees: 144,
-    harvesterCount: 5,
+    maxTrees: 18,
+    harvesterCount: 3,
     excavatorCount: 1,
     truckCount: 2,
-    excavatorCapacity: 30,
-    truckCapacity: 60,
+    excavatorCapacity: 24,
+    truckCapacity: 42,
     defaultReserveWood: PLANTATION_DEFAULT_RESERVE_WOOD,
-    requiredWorkers: 40,
-    growSeconds: 140,
-    cutSeconds: 8.0,
-    woodPerTree: 22,
-    timberYardCapacity: 40_000,
-    nurseryCapacity: 32,
+    requiredWorkers: 12,
+    growSeconds: 118,
+    cutSeconds: 6.8,
+    woodPerTree: 18,
+    timberYardCapacity: 7_500,
+    nurseryCapacity: 12,
     efficiency: 1.15,
-    label: '9 active rows, 5 tree cutters, 1 excavator, 2 trucks & 40k yard',
+    label: '18 tree plots, 3 harvesters, 1 loader, 2 trucks & 7.5k yard',
   },
   {
     level: 3,
-    maxTrees: 192,
-    harvesterCount: 6,
+    maxTrees: 24,
+    harvesterCount: 4,
     excavatorCount: 2,
     truckCount: 3,
-    excavatorCapacity: 36,
-    truckCapacity: 72,
+    excavatorCapacity: 30,
+    truckCapacity: 54,
     defaultReserveWood: PLANTATION_DEFAULT_RESERVE_WOOD,
-    requiredWorkers: 48,
-    growSeconds: 120,
-    cutSeconds: 7.0,
-    woodPerTree: 26,
-    timberYardCapacity: 50_000,
-    nurseryCapacity: 40,
+    requiredWorkers: 16,
+    growSeconds: 102,
+    cutSeconds: 6.0,
+    woodPerTree: 20,
+    timberYardCapacity: 10_000,
+    nurseryCapacity: 16,
     efficiency: 1.3,
-    label: '12 active rows, 6 cutters, 2 excavators, 3 trucks & 50k yard',
+    label: '24 tree plots, 4 harvesters, 2 loaders, 3 trucks & 10k yard',
   },
   {
     level: 4,
-    maxTrees: 240,
-    harvesterCount: 8,
+    maxTrees: 30,
+    harvesterCount: 5,
     excavatorCount: 2,
     truckCount: 3,
-    excavatorCapacity: 42,
-    truckCapacity: 84,
+    excavatorCapacity: 36,
+    truckCapacity: 66,
     defaultReserveWood: PLANTATION_DEFAULT_RESERVE_WOOD,
-    requiredWorkers: 56,
-    growSeconds: 105,
-    cutSeconds: 6.0,
-    woodPerTree: 30,
-    timberYardCapacity: 65_000,
-    nurseryCapacity: 48,
-    efficiency: 1.45,
-    label: '15 active rows, 8 cutters, 2 excavators, 3 trucks & 65k yard',
+    requiredWorkers: 20,
+    growSeconds: 88,
+    cutSeconds: 5.2,
+    woodPerTree: 23,
+    timberYardCapacity: 14_000,
+    nurseryCapacity: 20,
+    efficiency: 1.48,
+    label: '30 tree plots, 5 harvesters, 2 loaders, 3 trucks & 14k yard',
   },
   {
     level: 5,
-    maxTrees: 288,
-    harvesterCount: 9,
+    maxTrees: 36,
+    harvesterCount: 6,
     excavatorCount: 2,
     truckCount: 4,
-    excavatorCapacity: 48,
-    truckCapacity: 96,
+    excavatorCapacity: 42,
+    truckCapacity: 80,
     defaultReserveWood: PLANTATION_DEFAULT_RESERVE_WOOD,
-    requiredWorkers: 64,
-    growSeconds: 90,
-    cutSeconds: 5.2,
-    woodPerTree: 36,
-    timberYardCapacity: 80_000,
-    nurseryCapacity: 60,
-    efficiency: 1.65,
-    label: 'All 9 row-blocks × 2 columns (288 plots), 9 cutters, 2 excavators, 4 trucks',
+    requiredWorkers: 24,
+    growSeconds: 76,
+    cutSeconds: 4.5,
+    woodPerTree: 26,
+    timberYardCapacity: 18_000,
+    nurseryCapacity: 24,
+    efficiency: 1.68,
+    label: 'All 9 row-blocks × 2 wings (36 plots), 6 harvesters, 2 loaders, 4 trucks',
   },
 ];
 
@@ -195,6 +195,7 @@ export interface OperatingSettingsModifiers {
   powerMult: number;
   waterMult: number;
   upkeepMult: number;
+  wageMult: number;
   pollutionMult: number;
   noiseFactor: number;
 }
@@ -221,6 +222,7 @@ export function getOperatingSettingsModifiers(
       powerMult: 0.1,
       waterMult: 0.1,
       upkeepMult: 0.5,
+      wageMult: 0.25,
       pollutionMult: 0,
       noiseFactor: 0.1,
     };
@@ -230,14 +232,16 @@ export function getOperatingSettingsModifiers(
   let powerMult = 1.0;
   let waterMult = 1.0;
   let upkeepMult = 1.0;
+  let wageMult = 1.0;
   let pollutionMult = 1.0;
   let noiseFactor = 1.0;
 
-  if (mode === 'overdrive') {
+  if (mode === 'overtime' || mode === 'overdrive') {
     outputMult = 1.25;
     powerMult = 1.35;
     waterMult = 1.2;
     upkeepMult = 1.35;
+    wageMult = 1.4;
     pollutionMult = 1.3;
     noiseFactor = 1.35;
   } else if (mode === 'eco') {
@@ -245,6 +249,7 @@ export function getOperatingSettingsModifiers(
     powerMult = 0.65;
     waterMult = 0.65;
     upkeepMult = 0.8;
+    wageMult = 0.85;
     pollutionMult = 0.65;
     noiseFactor = 0.65;
   } else if (mode === 'night_shift') {
@@ -252,6 +257,7 @@ export function getOperatingSettingsModifiers(
     powerMult = isDay ? 1.0 : 1.15;
     waterMult = 1.0;
     upkeepMult = isDay ? 1.0 : 1.15;
+    wageMult = isDay ? 1.0 : 1.25;
     pollutionMult = 1.0;
     noiseFactor = isDay ? 1.0 : 1.25;
   }
@@ -262,6 +268,7 @@ export function getOperatingSettingsModifiers(
     powerMult: powerMult * targetPct,
     waterMult: waterMult * targetPct,
     upkeepMult: upkeepMult * (0.5 + 0.5 * targetPct),
+    wageMult: wageMult * (0.5 + 0.5 * targetPct),
     pollutionMult: pollutionMult * targetPct,
     noiseFactor: noiseFactor * targetPct,
   };
@@ -405,6 +412,8 @@ export interface BuildingLevelStats {
   waterDemand: number;
   minWorkers: number;
   maxWorkers: number;
+  facilityUpkeepPerMin: number;
+  maintenanceCostPerMin: number;
   upkeepPerMin: number;
   taxPerMin: number;
   tradeCapacity: number;
@@ -419,6 +428,9 @@ export interface BuildingLevelStats {
   plantationMaxTrees: number;
   tradeHouseStorageCap: number;
   tradeHouseHourlySellCap: number;
+  machineryTier: number;
+  machineryLabel?: string;
+  storageHandlingRate: number;
 }
 
 export function getBuildingStatsAtLevel(def: BuildingDef, level: number): BuildingLevelStats {
@@ -448,6 +460,11 @@ export function getBuildingStatsAtLevel(def: BuildingDef, level: number): Buildi
   const granaryBonus = def.granaryBonus ? Math.round(def.granaryBonus * mult) : 0;
   const warehouseBonus = def.warehouseBonus ? Math.round(def.warehouseBonus * mult) : 0;
   const storageCapacityBonus = def.storageCapacityBonus ? Math.round(def.storageCapacityBonus * mult) : 0;
+  const facilityUpkeepPerMin = def.upkeepPerMin ? Math.round(def.upkeepPerMin * linearDemandMult) : 0;
+  const maintenanceCostPerMin = def.maintenanceCostPerMin
+    ? Math.round(def.maintenanceCostPerMin * linearDemandMult)
+    : 0;
+  const storageHandlingRate = def.storageHandlingRate ? Math.round(def.storageHandlingRate * mult) : 0;
 
   return {
     level: clampedLevel,
@@ -470,7 +487,9 @@ export function getBuildingStatsAtLevel(def: BuildingDef, level: number): Buildi
       : def.maxWorkers > 0
         ? def.maxWorkers + extraWorkers
         : 0,
-    upkeepPerMin: def.upkeepPerMin ? Math.round(def.upkeepPerMin * linearDemandMult) : 0,
+    facilityUpkeepPerMin,
+    maintenanceCostPerMin,
+    upkeepPerMin: facilityUpkeepPerMin + maintenanceCostPerMin,
     taxPerMin: def.taxPerMin ? Math.round(def.taxPerMin * mult) : 0,
     tradeCapacity: def.tradeCapacity ? Math.round(def.tradeCapacity * mult) : 0,
     healthcareBonus: def.healthcareBonus ? Math.round(def.healthcareBonus * mult) : 0,
@@ -488,6 +507,9 @@ export function getBuildingStatsAtLevel(def: BuildingDef, level: number): Buildi
     plantationMaxTrees: def.isAutomatedTreePlantation ? getPlantationLevelSpec(clampedLevel).maxTrees : 0,
     tradeHouseStorageCap: def.role === 'trade_hub' ? getTradeHouseLevelSpec(clampedLevel).storageCapPerItem : 0,
     tradeHouseHourlySellCap: def.role === 'trade_hub' ? getTradeHouseLevelSpec(clampedLevel).hourlySellCapPerItem : 0,
+    machineryTier: def.machineryTier ?? def.eraTier,
+    machineryLabel: def.machineryLabel,
+    storageHandlingRate,
   };
 }
 

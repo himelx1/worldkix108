@@ -1,6 +1,7 @@
 import { BUILDINGS, getBuildingFootprint, getBuildingLevelMultiplier } from '../data/buildings.data';
 import { RESOURCE_LIST, ResourceId } from '../data/resources.data';
 import type { ChunkManager } from '../core/ChunkManager';
+import { IN_GAME_HOUR_SECONDS } from '../core/Formatters';
 import { BiomeId, WorldEngineState } from '../core/GameState';
 import { getBuildingStatsAtLevel, getOperatingSettingsModifiers } from './BuildingSimulation';
 import type { ClimateModifiers } from './EnvironmentSystem';
@@ -323,11 +324,13 @@ export class ProductionSystem {
       }
 
       const utilitySat = Math.min(powerSat, waterSat);
+      const machineryMult = 1 + Math.max(0, (def.machineryTier ?? 1) - 1) * 0.03;
 
       const ratePerSec =
         (1 / def.recipe.cycleSeconds) *
         workerEff *
         levelMult *
+        machineryMult *
         roadMult *
         catMult *
         toolsMult *
@@ -407,7 +410,7 @@ export class ProductionSystem {
         b.status = 'active';
       }
 
-      b.actualHourlyRate = Number((ratePerSec * 60 * outputPerCycle).toFixed(1));
+      b.actualHourlyRate = Number((ratePerSec * IN_GAME_HOUR_SECONDS * outputPerCycle).toFixed(1));
       if (powerSat < 1 && waterSat < 1) {
         b.productionBottleneck =
           powerSat <= waterSat

@@ -3,7 +3,7 @@ import type { BuildingCategory, WorkerClass } from '../data/buildings.data';
 import type { PolicyId } from '../data/policies.data';
 import type { RoadType } from '../data/roads.data';
 
-export const SCHEMA_VERSION = 6;
+export const SCHEMA_VERSION = 7;
 export const DAYS_PER_WEEK = 7;
 export const WEEKS_PER_MONTH = 4;
 export const MONTHS_PER_YEAR = 12;
@@ -335,8 +335,8 @@ export interface PlantationDepartmentStatus {
 
 export interface TreePlantationState {
   buildingId: number;
-  stages: number[]; // length 288 (0=empty, 1=seedling, 2=young, 3=developing, 4=mature)
-  progress: number[]; // length 288 (0..100%)
+  stages: number[]; // length 36 (0=empty, 1=seedling, 2=young, 3=developing, 4=mature)
+  progress: number[]; // length 36 (0..100%)
   activeTrees: number;
   seedlingCount: number;
   saplingCount: number; // compatibility mirror of seedlingCount
@@ -467,7 +467,7 @@ export type BuildingStatus =
   | 'deposit_depleted'
   | 'disabled';
 
-export type BuildingOperatingMode = 'standard' | 'overdrive' | 'eco' | 'night_shift';
+export type BuildingOperatingMode = 'standard' | 'overtime' | 'overdrive' | 'eco' | 'night_shift';
 export type BuildingPriorityLevel = 'low' | 'normal' | 'high';
 export type BuildingScheduleMode = 'always' | 'day_only' | 'night_only';
 

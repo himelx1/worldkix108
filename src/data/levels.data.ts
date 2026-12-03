@@ -80,8 +80,8 @@ export const GUIDED_QUESTS: QuestDef[] = [
   {
     id: 'q_plantation',
     title: 'Forestry Estate',
-    description: 'Build a Forestry Plantation Estate (20×50) to produce timber automatically.',
-    tip: 'Build the Forestry Plantation Estate from Build > Production to manage organized timber rows.',
+    description: 'Build a Forestry Plantation Estate (3×5) to produce timber automatically.',
+    tip: 'Build the Forestry Plantation Estate from Build > Production to manage organized timber rows & modular lots.',
     actionHint: 'build',
     rewardCoins: 220,
     rewardXp: 110,
@@ -139,7 +139,7 @@ export const GUIDED_QUESTS: QuestDef[] = [
   {
     id: 'q_stone_quarry',
     title: 'Quarrying Stone',
-    description: 'Construct a 2×1 Surface Stone Quarry over a Stone Vein deposit.',
+    description: 'Construct a 1×2 Surface Stone Quarry over a Stone Vein deposit.',
     tip: 'Look for grey sparkling Stone Vein markers or use Locate Deposit inside Build > Industrial.',
     actionHint: 'build',
     minLevel: 3,
@@ -200,7 +200,7 @@ export const GUIDED_QUESTS: QuestDef[] = [
   {
     id: 'q_bakery_bread',
     title: 'Daily Bread',
-    description: 'Construct a 2×1 Brick Hearth Bakery to turn Flour and Wood into Bread.',
+    description: 'Construct a 1×2 Brick Hearth Bakery to turn Flour and Wood into Bread.',
     tip: 'Grow Wheat at a Broadacre Farm > mill Flour at a Flour Stone Mill > bake Bread at a Bakery.',
     actionHint: 'build',
     minLevel: 4,
@@ -226,7 +226,7 @@ export const GUIDED_QUESTS: QuestDef[] = [
     id: 'q_trading_post',
     title: 'International Trade Exchange',
     description: 'Build the Trade Exchange Complex and complete 3 FX international trades.',
-    tip: 'Place the 3×20 Trade Exchange Complex beside a road (Lv.5), then buy or sell goods for Foreign Currency (FX).',
+    tip: 'Place the 3×5 Trade Exchange Complex beside a road (Lv.5), then buy or sell goods for Foreign Currency (FX).',
     actionHint: 'economy',
     minLevel: 5,
     rewardCoins: 480,
@@ -287,7 +287,7 @@ export const GUIDED_QUESTS: QuestDef[] = [
   {
     id: 'q_fountain_plaza',
     title: 'Civic Beauty',
-    description: 'Construct a 4×4 Botanical Marble Plaza to delight neighborhoods.',
+    description: 'Construct a 3×3 Botanical Marble Plaza to delight neighborhoods.',
     tip: 'Research Marble Architecture (Lv.9) and carve Marble at a White Marble Quarry.',
     actionHint: 'build',
     minLevel: 9,

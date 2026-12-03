@@ -678,11 +678,11 @@ export const SimInspectorDrawer: React.FC<{ snap: GameSnapshot }> = ({ snap }) =
                     'forestry_plantation_estate',
                     'stone_mason_yard',
                     'iron_shaft_mine',
-                    'steel_foundry_plant',
+                    'heavy_foundry_complex',
                     'timber_sawmill',
                     'brick_kiln_works',
                     'village_bakery_oven',
-                    'heavy_machine_works',
+                    'heavy_machinery_works_m',
                     'agro_greenhouse_estate',
                   ] as const
                 ).map((defId) => {

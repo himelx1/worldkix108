@@ -135,7 +135,7 @@ export class UtilityNetworkSystem {
       const enabled = b.enabled ? 2 : 0;
       const workerOk = def && def.minWorkers > 0 ? (b.assignedWorkers >= def.minWorkers ? 4 : 0) : 4;
       const modeCode =
-        b.settings?.operatingMode === 'overdrive'
+        b.settings?.operatingMode === 'overtime' || b.settings?.operatingMode === 'overdrive'
           ? 1
           : b.settings?.operatingMode === 'eco'
             ? 2

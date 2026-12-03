@@ -50,8 +50,11 @@ export const TradeHouseSheet: React.FC<{ snap: GameSnapshot }> = ({ snap }) => {
   const isActive = TradeHouseSystem.isTradeHouseActive(state);
   const level = TradeHouseSystem.getLevel(state);
   const curSpec = getTradeHouseLevelSpec(Math.max(1, level));
-  const storageCapText = Number.isFinite(curSpec.storageCapPerItem)
-    ? formatCompactNumber(curSpec.storageCapPerItem)
+  const effCapPerItem = isActive ? TradeHouseSystem.getStorageCapPerItem(state) : curSpec.storageCapPerItem;
+  const effHourlyCapPerItem = isActive ? TradeHouseSystem.getHourlySellCapPerItem(state) : curSpec.hourlySellCapPerItem;
+  const modularBonus = TradeHouseSystem.getModularBonus(state);
+  const storageCapText = Number.isFinite(effCapPerItem)
+    ? formatCompactNumber(effCapPerItem)
     : 'Unlimited';
 
   const upgradePreview = thBuilding ? BuildingSystem.getBuildingUpgradePreview(thBuilding, state) : null;
@@ -168,9 +171,9 @@ export const TradeHouseSheet: React.FC<{ snap: GameSnapshot }> = ({ snap }) => {
         {/* Placement / Status Callout */}
         {!thBuilding ? (
           <div className="p-3 rounded-2xl bg-[#0d2433] border border-cyan-700/60 space-y-2">
-            <div className="font-bold text-cyan-200">Build Your Integrated Trade House (3×20)</div>
+            <div className="font-bold text-cyan-200">Build Your Integrated Trade House (3×5)</div>
             <p className="text-[11px] text-stone-300 leading-relaxed">
-              Combines a 3×2 Main Customs Hall and a 3×18 Temporary Export Yard into one facility. Retention settings still configure automatically in advance.
+              Combines a 3×2 Main Customs Hall and 3×3 Container Export Bays in one modular core. Expand capacity further with Customs, Warehouse &amp; Berth wings.
             </p>
             <button
               type="button"
@@ -181,7 +184,7 @@ export const TradeHouseSheet: React.FC<{ snap: GameSnapshot }> = ({ snap }) => {
               className="w-full min-h-[44px] px-3 rounded-xl bg-gradient-to-b from-amber-400 to-amber-500 text-stone-950 font-bold flex items-center justify-center gap-1.5"
             >
               <Hammer className="w-4 h-4" />
-              Place Trade House (3×20)
+              Place Trade House (3×5)
             </button>
           </div>
         ) : !isActive ? (
@@ -193,7 +196,7 @@ export const TradeHouseSheet: React.FC<{ snap: GameSnapshot }> = ({ snap }) => {
                   : thBuilding.productionBottleneck || 'Connect Trade House to a road & power/water'}
               </div>
               <div className="text-[11px] text-stone-300">
-                Storage Cap/Item: {storageCapText} · Hourly Sell Cap/Item: {curSpec.hourlySellCapPerItem.toLocaleString()}/hr
+                Storage Cap/Item: {storageCapText} · Hourly Sell Cap/Item: {effHourlyCapPerItem.toLocaleString()}/hr
               </div>
             </div>
             <button
@@ -203,6 +206,17 @@ export const TradeHouseSheet: React.FC<{ snap: GameSnapshot }> = ({ snap }) => {
             >
               Locate
             </button>
+          </div>
+        ) : null}
+
+        {modularBonus.activeExtensions > 0 ? (
+          <div className="p-2.5 rounded-xl bg-[#071920] border border-cyan-700/55 text-[11px] text-cyan-200 flex items-center justify-between gap-2">
+            <span className="font-semibold">
+              Modular Trade Wings ({modularBonus.activeExtensions} active):
+            </span>
+            <span className="font-bold text-emerald-300">
+              +{Math.round((modularBonus.storageMult - 1) * 100)}% Cap · +{Math.round((modularBonus.sellRateMult - 1) * 100)}% Sell · +{Math.round((modularBonus.fxPriceBonus - 1) * 100)}% FX
+            </span>
           </div>
         ) : null}
 
@@ -219,7 +233,7 @@ export const TradeHouseSheet: React.FC<{ snap: GameSnapshot }> = ({ snap }) => {
           <div className="p-2 rounded-xl bg-[#081912] border border-amber-800/55">
             <div className="text-[10px] text-stone-400">Sell Cap / Hr</div>
             <div className="font-bold text-amber-300">
-              {thBuilding ? `${formatCompactNumber(curSpec.hourlySellCapPerItem)}` : '—'}
+              {thBuilding ? `${formatCompactNumber(effHourlyCapPerItem)}` : '—'}
             </div>
           </div>
           <div className="p-2 rounded-xl bg-[#081912] border border-emerald-800/55">
@@ -626,7 +640,7 @@ export const TradeHouseSheet: React.FC<{ snap: GameSnapshot }> = ({ snap }) => {
                   <span className="font-bold text-amber-300">
                     Trade House Upgrade · Lv.{level}/10
                   </span>
-                  <span className="text-[11px] text-stone-300">3×2 Hall + 3×18 Yard</span>
+                  <span className="text-[11px] text-stone-300">3×2 Hall + 3×3 Export Bays</span>
                 </div>
 
                 {level < 10 && upgradePreview?.next ? (
